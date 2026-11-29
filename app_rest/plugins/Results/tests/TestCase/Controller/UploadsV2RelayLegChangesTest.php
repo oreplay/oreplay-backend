@@ -274,6 +274,17 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         );
     }
 
+    public function testAddNew_shouldKeepEveryRunnerWhenTwoTeamsShareABibAndAreStoredAsOne()
+    {
+        $this->_post($this->_transferWithTwoTeamsSharingABib());
+        $runners = $this->_runnersOfTheTeam();
+
+        $this->_post($this->_transferWithTwoTeamsSharingABib());
+
+        $this->assertCount(4, $runners);
+        $this->assertSame($runners, $this->_runnersOfTheTeam());
+    }
+
     private function _upload(array $personOfEachLeg, array $options = []): array
     {
         return $this->_uploadTeams([self::TEAM_BIB => $personOfEachLeg], $options);
@@ -305,6 +316,14 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
             $members[] = [$legNumber, $person];
         }
         return $members;
+    }
+
+    private function _transferWithTwoTeamsSharingABib(): array
+    {
+        $transfer = $this->_dataTransfer([self::TEAM_BIB => [[1, self::ANA], [2, self::BEA]]], []);
+        $transfer['event']['stages'][0]['classes'][0]['teams'][] = ['team_name' => 'Another team']
+            + $this->_team(self::TEAM_BIB, [[1, self::CRIS], [2, self::NOBODY]], []);
+        return $transfer;
     }
 
     private function _dataTransfer(array $membersByTeamBib, array $options): array
@@ -427,6 +446,11 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
             $runnerOfEachLeg[$leg] = $runner;
         }
         return $runnerOfEachLeg;
+    }
+
+    private function _runnersOfTheTeam(): array
+    {
+        return array_column($this->_liveRunnersOfTheTeam(self::TEAM_BIB), 'id');
     }
 
     private function _runnerOfEachLeg(string $teamBib = self::TEAM_BIB): array

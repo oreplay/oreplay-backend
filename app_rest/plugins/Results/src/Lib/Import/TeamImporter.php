@@ -21,6 +21,14 @@ class TeamImporter
     private TeamResultImporter $_results;
     private RunnerImporter $_runners;
     private RunnersTable $_runnersTable;
+    /**
+     * @var TeamMembersMatcher[]
+     */
+    private array $_matchersByTeamId = [];
+    /**
+     * @var Team[]
+     */
+    private array $_teamsById = [];
     private UploadHelper $_helper;
 
     public function __construct(TeamsTable $teams, UploadHelper $helper)
@@ -102,16 +110,33 @@ class TeamImporter
         if (!$uploadedMembers) {
             return $team;
         }
-        $context = $this->_helper->getContext();
-        $matcher = new TeamMembersMatcher($this->_runnersTable
-            ->storedMembersOfTeam($context->getEventId(), $context->getStageId(), $team->id));
-        foreach ($matcher->pair($uploadedMembers) as $key => $storedMember) {
+        foreach ($this->_matcherOf($team)->pair($uploadedMembers) as $key => $storedMember) {
             $team->addRunner($this->_runners->importTeamMember($uploadedMembers[$key], $storedMember));
         }
-        foreach ($matcher->replacedBy($uploadedMembers) as $replaced) {
-            $team->addRunner($this->_softDeleted($replaced, $team));
-        }
         return $team;
+    }
+
+    private function _matcherOf(Team $team): TeamMembersMatcher
+    {
+        if (!isset($this->_matchersByTeamId[$team->id])) {
+            $context = $this->_helper->getContext();
+            $this->_teamsById[$team->id] = $team;
+            $this->_matchersByTeamId[$team->id] = new TeamMembersMatcher($this->_runnersTable
+                ->storedMembersOfTeam($context->getEventId(), $context->getStageId(), $team->id));
+        }
+        return $this->_matchersByTeamId[$team->id];
+    }
+
+    public function softDeleteReplacedMembers(): void
+    {
+        foreach ($this->_matchersByTeamId as $teamId => $matcher) {
+            $team = $this->_teamsById[$teamId];
+            foreach ($matcher->replaced() as $replaced) {
+                $team->addRunner($this->_softDeleted($replaced, $team));
+            }
+        }
+        $this->_matchersByTeamId = [];
+        $this->_teamsById = [];
     }
 
     private function _softDeleted(Runner $replaced, Team $team): Runner

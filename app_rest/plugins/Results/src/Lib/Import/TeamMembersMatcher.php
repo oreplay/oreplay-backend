@@ -14,6 +14,7 @@ class TeamMembersMatcher
      * @var Runner[]
      */
     private array $_unpaired;
+    private array $_uploadedMembers = [];
 
     /**
      * @param Runner[] $storedMembers
@@ -29,6 +30,7 @@ class TeamMembersMatcher
      */
     public function pair(array $uploadedMembers): array
     {
+        $this->_uploadedMembers = array_merge($this->_uploadedMembers, array_values($uploadedMembers));
         $paired = array_fill_keys(array_keys($uploadedMembers), null);
         foreach (self::LEG_HAS_TO_MATCH_IN_EACH_ROUND as $legHasToMatch) {
             foreach (self::_inLegOrder($uploadedMembers) as $key => $runnerData) {
@@ -41,12 +43,9 @@ class TeamMembersMatcher
     /**
      * @return Runner[]
      */
-    public function replacedBy(array $uploadedMembers): array
+    public function replaced(): array
     {
-        return array_values(array_filter(
-            $this->_unpaired,
-            fn(Runner $stored) => self::_someoneRunsTheLegOf($stored, $uploadedMembers)
-        ));
+        return array_values(array_filter($this->_unpaired, fn(Runner $stored) => $this->_someoneRunsTheLegOf($stored)));
     }
 
     private function _takeThePersonOf(array $runnerData, bool $legHasToMatch): ?Runner
@@ -74,9 +73,9 @@ class TeamMembersMatcher
         return (int)($runnerData['runner_results'][0]['leg_number'] ?? 0);
     }
 
-    private static function _someoneRunsTheLegOf(Runner $stored, array $uploadedMembers): bool
+    private function _someoneRunsTheLegOf(Runner $stored): bool
     {
-        foreach ($uploadedMembers as $runnerData) {
+        foreach ($this->_uploadedMembers as $runnerData) {
             if ($stored->runsTheLegOf($runnerData)) {
                 return true;
             }
