@@ -55,11 +55,41 @@ class RunnerImporter
     public function import(array $runnerData, ClassEntity $class): Runner
     {
         $runnerData = $this->_withLegNumberFromFirstResult($runnerData);
-        $metrics = $this->_helper->getMetrics();
         $context = $this->_helper->getContext();
 
-        $runner = $metrics->measure(UploadMetrics::CLUBS, fn() => $this->_runners
+        $runner = $this->_helper->getMetrics()->measure(UploadMetrics::CLUBS, fn() => $this->_runners
             ->createRunnerIfNotExists($context->getEventId(), $context->getStageId(), $runnerData, $class));
+
+        return $this->_importResultsAndClubInto($runner, $runnerData);
+    }
+
+    public function importTeamMember(array $runnerData, ?Runner $storedMember): Runner
+    {
+        $runnerData = $this->_withLegNumberFromFirstResult($runnerData);
+        $context = $this->_helper->getContext();
+
+        $runner = $storedMember
+            ? $this->_onTheLegOf($storedMember, $runnerData)
+            : $this->_runners->newTeamMember($context->getEventId(), $context->getStageId(), $runnerData);
+
+        return $this->_importResultsAndClubInto($runner, $runnerData);
+    }
+
+    private function _onTheLegOf(Runner $storedMember, array $runnerData): Runner
+    {
+        if ($storedMember->runsTheLegOf($runnerData)) {
+            return $storedMember;
+        }
+        $leg = (int)$runnerData['runner_results'][0]['leg_number'];
+        $this->_helper->getExistingResults()->moveResultsOfRunnerToLeg($storedMember, $leg);
+        $storedMember->takeTheLegOf($leg, $runnerData);
+        return $storedMember;
+    }
+
+    private function _importResultsAndClubInto(Runner $runner, array $runnerData): Runner
+    {
+        $metrics = $this->_helper->getMetrics();
+        $context = $this->_helper->getContext();
 
         $results = $runnerData['runner_results'] ?? [];
         if (!$results) {

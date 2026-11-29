@@ -32,6 +32,8 @@ class RunnersTable extends AppTable
 {
     use StoredParticipantTrait;
 
+    private const string CLASS_OF_TEAM_MEMBERS = '';
+
     public function initialize(array $config): void
     {
         $this->addBehavior(TimestampBehavior::class);
@@ -135,6 +137,23 @@ class RunnersTable extends AppTable
             $runner = $this->fillNewWithStage($runnerData, $eventId, $stageId);
             $this->addParticipantInClass($runner, $class->id ?: '');
         }
+        return $runner;
+    }
+
+    /**
+     * @return Runner[]
+     */
+    public function storedMembersOfTeam(string $eventId, string $stageId, string $teamId): array
+    {
+        $this->getStoredAllParticipantsInClass($eventId, $stageId, null);
+        return $this->_candidatesFor('team', $teamId);
+    }
+
+    public function newTeamMember(string $eventId, string $stageId, array $runnerData): Runner
+    {
+        /** @var Runner $runner */
+        $runner = $this->fillNewWithStage($runnerData, $eventId, $stageId);
+        $this->addParticipantInClass($runner, self::CLASS_OF_TEAM_MEMBERS);
         return $runner;
     }
 

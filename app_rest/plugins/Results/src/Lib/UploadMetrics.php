@@ -61,6 +61,7 @@ class UploadMetrics
     public const CODE_RUNNER_WITHOUT_RESULTS = 'runner_without_results';
     public const CODE_TEAM_WITHOUT_RESULTS = 'team_without_results';
     public const CODE_TEAM_WITHOUT_RUNNERS = 'team_without_runners';
+    public const CODE_TEAM_MEMBER_REPLACED = 'team_member_replaced';
     public const CODE_RESULT_TYPE_CONVERTED = 'result_type_converted';
     public const CODE_FINISH_WITHOUT_SECONDS = 'finish_time_without_seconds';
     public const CODE_EVENT_WITHOUT_TIME_ZONE = 'event_without_time_zone';

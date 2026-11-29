@@ -7,6 +7,7 @@ namespace Results\Lib\Import;
 use Results\Lib\UploadHelper;
 use Results\Lib\UploadMetrics;
 use Results\Model\Entity\ClassEntity;
+use Results\Model\Entity\Runner;
 use Results\Model\Entity\Team;
 use Results\Model\Table\ClubsTable;
 use Results\Model\Table\RunnersTable;
@@ -19,6 +20,7 @@ class TeamImporter
     private ClubsTable $_clubs;
     private TeamResultImporter $_results;
     private RunnerImporter $_runners;
+    private RunnersTable $_runnersTable;
     private UploadHelper $_helper;
 
     public function __construct(TeamsTable $teams, UploadHelper $helper)
@@ -32,6 +34,7 @@ class TeamImporter
         $this->_results = new TeamResultImporter($teamResults, $helper);
         /** @var RunnersTable $runners */
         $runners = $teams->Runners->getTarget();
+        $this->_runnersTable = $runners;
         $this->_runners = new RunnerImporter($runners, $helper);
         $this->_helper = $helper;
     }
@@ -83,9 +86,7 @@ class TeamImporter
             $metrics->setWarning('Team without runners ' . ($teamData['team_name'] ?? ''),
                 UploadMetrics::CODE_TEAM_WITHOUT_RUNNERS, ['team' => $teamData['team_name'] ?? '']);
         }
-        foreach ($runners as $runnerData) {
-            $team->addRunner($this->_runners->import($runnerData, $this->_classOfTeamRunners()));
-        }
+        $team = $this->_importMembersInto($team, $runners);
 
         $team = $metrics->measure(
             UploadMetrics::CLUBS,
@@ -96,11 +97,31 @@ class TeamImporter
         return $team;
     }
 
-    private function _classOfTeamRunners(): ClassEntity
+    private function _importMembersInto(Team $team, array $uploadedMembers): Team
     {
-        $noClass = new ClassEntity();
-        $noClass->id = null;
-        return $noClass;
+        if (!$uploadedMembers) {
+            return $team;
+        }
+        $context = $this->_helper->getContext();
+        $matcher = new TeamMembersMatcher($this->_runnersTable
+            ->storedMembersOfTeam($context->getEventId(), $context->getStageId(), $team->id));
+        foreach ($matcher->pair($uploadedMembers) as $key => $storedMember) {
+            $team->addRunner($this->_runners->importTeamMember($uploadedMembers[$key], $storedMember));
+        }
+        foreach ($matcher->replacedBy($uploadedMembers) as $replaced) {
+            $team->addRunner($this->_softDeleted($replaced, $team));
+        }
+        return $team;
+    }
+
+    private function _softDeleted(Runner $replaced, Team $team): Runner
+    {
+        $this->_helper->getMetrics()->setWarning(
+            'Runner ' . $replaced->_getFullName() . ' is no longer in team ' . $team->team_name,
+            UploadMetrics::CODE_TEAM_MEMBER_REPLACED,
+            ['team' => $team->team_name, 'runner' => $replaced->_getFullName(), 'leg' => $replaced->leg_number]
+        );
+        return $this->_helper->softDeleteWithItsResults($replaced);
     }
 
     private function _withLegNumberWhenNotFinished(array $resultData, array &$missingLegs): array

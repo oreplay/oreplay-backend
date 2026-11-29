@@ -87,6 +87,19 @@ class ExistingResultsIndex
         return $storage->getExistingDbDataForThisId($participant->id, $resultToSave);
     }
 
+    /**
+     * @return RunnerResult[]
+     */
+    public function resultsOfRunner(Runner $runner): array
+    {
+        return $this->_runnerResults->getAllExistingDataForThisId($runner->id);
+    }
+
+    public function moveResultsOfRunnerToLeg(Runner $runner, int $leg): void
+    {
+        $this->_runnerResults->moveToLeg($runner->id, $runner->leg_number, $leg);
+    }
+
     private function _storageFor(RunnerResult|TeamResult $resultToSave): StorageHelper
     {
         if ($resultToSave instanceof RunnerResult) {

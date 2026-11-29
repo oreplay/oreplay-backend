@@ -35,6 +35,7 @@ class Runner extends AppEntity implements ParticipantInterface
     use ParticipantTrait;
 
     public const FIRST_RUNNER = 'd08fa43b-ddf8-47f6-9a59-2f1828881765';
+    private const array FIELDS_THAT_GO_WITH_THE_LEG = ['bib_number', 'sicard', 'sicard_alt'];
 
     protected array $_accessible = [
         '*' => false,
@@ -217,7 +218,35 @@ class Runner extends AppEntity implements ParticipantInterface
             'db_id' => $this->db_id,
             'bib' => $this->bib_number,
             'name' => trim(implode(' ', [$this->first_name, $this->last_name])),
+            'team' => $this->team_id,
         ];
+    }
+
+    public function isSamePersonAs(array $runnerData): bool
+    {
+        if ($this->isSameField('db_id', $runnerData)) {
+            return true;
+        }
+        $fullName = trim(implode(' ', [$runnerData['first_name'] ?? '', $runnerData['last_name'] ?? '']));
+        if ($fullName !== '') {
+            return $fullName === $this->matchingKeys()['name'];
+        }
+        return $this->isSameField('bib_number', $runnerData);
+    }
+
+    public function runsTheLegOf(array $runnerData): bool
+    {
+        return !$this->_isAnotherLeg($runnerData);
+    }
+
+    public function takeTheLegOf(int $leg, array $runnerData): void
+    {
+        $this->leg_number = $leg;
+        foreach (self::FIELDS_THAT_GO_WITH_THE_LEG as $field) {
+            if (array_key_exists($field, $runnerData)) {
+                $this->set($field, $runnerData[$field]);
+            }
+        }
     }
 
     public function isSameDbIdOrBib(Runner $tmpRunner): bool

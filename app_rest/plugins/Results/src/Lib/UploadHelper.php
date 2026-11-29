@@ -250,6 +250,16 @@ class UploadHelper
         return $participant;
     }
 
+    public function softDeleteWithItsResults(Runner $runner): Runner
+    {
+        $results = $this->_existingResults->resultsOfRunner($runner);
+        foreach ($results as $result) {
+            $this->_splitsToReplace->add($result);
+        }
+        $runner->removeAllExistingResults($results)->setSoftDeleted();
+        return $runner;
+    }
+
     public function getStageTypeId(): string
     {
         if (!$this->_stageTypeId) {

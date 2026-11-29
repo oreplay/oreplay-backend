@@ -39,6 +39,23 @@ class StorageHelper
         return $this->_existingData[$id] ?? [];
     }
 
+    /**
+     * @return ParticipantResultsEntity[]
+     */
+    public function getAllExistingDataForThisId(string $id): array
+    {
+        return $this->_getExistingDataById($id);
+    }
+
+    public function moveToLeg(string $id, mixed $fromLeg, int $toLeg): void
+    {
+        foreach ($this->_getExistingDataById($id) as $participantResult) {
+            if ($participantResult->leg_number == $fromLeg) {
+                $participantResult->leg_number = $toLeg;
+            }
+        }
+    }
+
     public function getExistingDbDataForThisId(string $id, $dataToSave): array
     {
         $toRet = [];
