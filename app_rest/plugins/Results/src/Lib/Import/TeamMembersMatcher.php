@@ -21,8 +21,9 @@ class TeamMembersMatcher
      */
     public function __construct(array $storedMembers)
     {
-        usort($storedMembers, fn(Runner $a, Runner $b) => (int)$a->leg_number <=> (int)$b->leg_number);
-        $this->_unpaired = $storedMembers;
+        $stillInTheTeam = array_filter($storedMembers, fn(Runner $stored) => !$stored->deleted);
+        usort($stillInTheTeam, fn(Runner $a, Runner $b) => (int)$a->leg_number <=> (int)$b->leg_number);
+        $this->_unpaired = $stillInTheTeam;
     }
 
     /**
@@ -52,6 +53,9 @@ class TeamMembersMatcher
     {
         foreach ($this->_unpaired as $index => $stored) {
             if ($legHasToMatch && !$stored->runsTheLegOf($runnerData)) {
+                continue;
+            }
+            if (!$legHasToMatch && !$this->_someoneRunsTheLegOf($stored)) {
                 continue;
             }
             if ($stored->isSamePersonAs($runnerData)) {

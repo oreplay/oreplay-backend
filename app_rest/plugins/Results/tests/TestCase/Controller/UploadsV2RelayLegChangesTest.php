@@ -222,6 +222,20 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame($runners, $this->_runnerOfEachLeg());
     }
 
+    public function testAddNew_shouldKeepBothRunnersOfAPersonWhenTheLegsOfTheTeamArriveOneAtATime()
+    {
+        $this->_upload([1 => self::ANA]);
+        $this->_upload([2 => self::BEA]);
+        $this->_upload([3 => self::ANA]);
+        $runners = $this->_runnerOfEachLeg();
+
+        $this->_upload([1 => self::ANA]);
+        $this->_upload([3 => self::ANA]);
+
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
+        $this->assertSame([1 => self::ANA, 2 => self::BEA, 3 => self::ANA], $this->_personOfEachLeg());
+    }
+
     public function testAddNew_shouldLeaveATeamAsItIsWhenTheUploadDoesNotCarryIt()
     {
         $this->_uploadTeams([
