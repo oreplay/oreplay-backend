@@ -9,6 +9,8 @@ use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use Cake\Cache\Cache;
+use Cake\Datasource\ConnectionManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\UploadMetrics;
 use Results\Model\Entity\ClassEntity;
@@ -47,18 +49,38 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
     private const string ANA = 'ana';
     private const string BEA = 'bea';
     private const string CRIS = 'cris';
+    private const string DANI = 'dani';
+    private const string ANA_WITH_HER_NAME_CORRECTED = 'ana with her name corrected';
     private const string NOBODY = 'nobody';
+    private const string NOBODY_WITH_THE_ID_EVERY_VACANT_LEG_SHARES = 'nobody with the shared id';
+    private const string UNNAMED_WITH_A_BIB = 'unnamed with a bib';
+    private const string VERSION_ONE = '';
+    private const string VERSION_TWO = 'v2/';
     private const string START_TIME = '2001-01-01T10:00:00.000+01:00';
     private const int LEG_TIME_SECONDS = 1800;
-    private const int LEG_OF_A_TEAM_THAT_RUNS_TOGETHER = 1;
     private const int OTHER_LEG_TIME_SECONDS = 1900;
     private const array WITH_OTHER_TIMES = ['leg_time_seconds' => self::OTHER_LEG_TIME_SECONDS];
     private const array WITHOUT_PERSON_IDS = ['without_db_id' => true];
+    private const array WITH_THE_TEAM_BIB_ON_EVERY_MEMBER = ['members_carry_the_team_bib' => true];
     private const array PEOPLE = [
         self::ANA => ['first_name' => 'Ana', 'last_name' => 'Prado', 'sicard' => '8100001', 'db_id' => '6201'],
         self::BEA => ['first_name' => 'Bea', 'last_name' => 'Pardo', 'sicard' => '8100002', 'db_id' => '6202'],
         self::CRIS => ['first_name' => 'Cris', 'last_name' => 'Torres', 'sicard' => '8100003', 'db_id' => '6203'],
+        self::DANI => ['first_name' => 'Dani', 'last_name' => 'Vila', 'sicard' => '8100004', 'db_id' => '6204'],
+        self::ANA_WITH_HER_NAME_CORRECTED => [
+            'first_name' => 'Anna',
+            'last_name' => 'Prado',
+            'sicard' => '8100001',
+            'db_id' => '6201',
+        ],
         self::NOBODY => ['first_name' => '', 'last_name' => 'N.N.', 'sicard' => ''],
+        self::NOBODY_WITH_THE_ID_EVERY_VACANT_LEG_SHARES => [
+            'first_name' => '',
+            'last_name' => 'N.N.',
+            'sicard' => '',
+            'db_id' => '1',
+        ],
+        self::UNNAMED_WITH_A_BIB => ['first_name' => '', 'last_name' => '', 'sicard' => '', 'bib_number' => '1001-2'],
     ];
 
     protected array $fixtures = [
@@ -85,8 +107,18 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
 
     protected function _getEndpoint(): string
     {
+        return $this->_uploadsEndpoint(self::VERSION_TWO);
+    }
+
+    private function _uploadsEndpoint(string $version): string
+    {
         $this->skipNextRequestInSwagger();
-        return ApiController::ROUTE_PREFIX . '/events/' . Event::FIRST_EVENT . '/uploads/v2/';
+        return ApiController::ROUTE_PREFIX . '/events/' . Event::FIRST_EVENT . '/uploads/' . $version;
+    }
+
+    public static function legOfATeamThatRunsTogether(): array
+    {
+        return ['every member on leg 1' => [1], 'members without a leg' => [null]];
     }
 
     public function setUp(): void
@@ -120,6 +152,29 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertCount(4, array_unique($runners));
         $this->assertSame($runners, $this->_runnerOfEachLeg());
         $this->assertSame($team, $this->_personOfEachLeg());
+    }
+
+    public function testAddNew_shouldKeepOneRunnerPerVacantLegWhenATeamHasTwoVacantLegs()
+    {
+        $team = [1 => self::ANA, 2 => self::NOBODY, 3 => self::NOBODY];
+        $this->_upload($team);
+        $runners = $this->_runnerOfEachLeg();
+
+        $this->_upload($team, self::WITH_OTHER_TIMES);
+
+        $this->assertCount(3, array_unique($runners));
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
+    }
+
+    public function testAddNew_shouldKeepTheSameRunnerWhenAMemberWithoutANameCarriesTheirOwnBib()
+    {
+        $team = [1 => self::ANA, 2 => self::UNNAMED_WITH_A_BIB];
+        $this->_upload($team);
+        $runners = $this->_runnerOfEachLeg();
+
+        $this->_upload($team, self::WITH_OTHER_TIMES);
+
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
     }
 
     public function testAddNew_shouldMoveBothRunnersWithTheirRadioPunchesWhenTheySwapLegs()
@@ -159,6 +214,17 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame($cards, $this->_cardOfEachLeg());
     }
 
+    public function testAddNew_shouldMoveTheThreeRunnersWhenThreePeopleRotateLegs()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::CRIS], self::WITHOUT_PERSON_IDS);
+        [1 => $ana, 2 => $bea, 3 => $cris] = $this->_runnerOfEachLeg();
+
+        $this->_upload([1 => self::BEA, 2 => self::CRIS, 3 => self::ANA], self::WITHOUT_PERSON_IDS);
+
+        $this->assertSame([1 => $bea, 2 => $cris, 3 => $ana], $this->_runnerOfEachLeg());
+        $this->assertSame([1 => self::BEA, 2 => self::CRIS, 3 => self::ANA], $this->_personOfEachLeg());
+    }
+
     public function testAddNew_shouldMoveEveryRunnerWithTheirRadioPunchesWhenTwoPeopleSwapTheirTwoLegsEach()
     {
         $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::ANA, 4 => self::BEA], self::WITHOUT_PERSON_IDS);
@@ -178,6 +244,35 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         );
         $this->assertSame(['31'], $this->_radioStationsOf($anaFirst));
         $this->assertSame(['33'], $this->_radioStationsOf($anaSecond));
+    }
+
+    public function testAddNew_shouldMoveOnlyTheChangedLegWhenAPersonWithTwoLegsChangesOne()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::ANA, 4 => self::BEA], self::WITHOUT_PERSON_IDS);
+        [1 => $anaFirst, 2 => $beaFirst, 3 => $anaSecond, 4 => $beaSecond] = $this->_runnerOfEachLeg();
+
+        $this->_upload([1 => self::BEA, 2 => self::ANA, 3 => self::ANA, 4 => self::BEA], self::WITHOUT_PERSON_IDS);
+
+        $this->assertSame(
+            [1 => $beaFirst, 2 => $anaFirst, 3 => $anaSecond, 4 => $beaSecond],
+            $this->_runnerOfEachLeg()
+        );
+        $this->assertSame(
+            [1 => self::BEA, 2 => self::ANA, 3 => self::ANA, 4 => self::BEA],
+            $this->_personOfEachLeg()
+        );
+    }
+
+    public function testAddNew_shouldMoveBothRunnersWhenTheySwapLegsAndEveryMemberCarriesTheTeamBib()
+    {
+        $options = self::WITHOUT_PERSON_IDS + self::WITH_THE_TEAM_BIB_ON_EVERY_MEMBER;
+        $this->_upload([1 => self::ANA, 2 => self::BEA], $options);
+        [1 => $ana, 2 => $bea] = $this->_runnerOfEachLeg();
+
+        $this->_upload([1 => self::BEA, 2 => self::ANA], $options);
+
+        $this->assertSame([1 => $bea, 2 => $ana], $this->_runnerOfEachLeg());
+        $this->assertSame([1 => self::BEA, 2 => self::ANA], $this->_personOfEachLeg());
     }
 
     public function testAddNew_shouldReplaceTheRunnerAndDropTheirRadioPunchesWhenSomeoneElseTakesTheirLeg()
@@ -212,6 +307,56 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame($ana, $this->_runnerOfEachLeg()[1]);
     }
 
+    public function testAddNew_shouldReplaceTheRunnerWhenTheirNameIsCorrectedAndTheyCarryNoPersonId()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA], self::WITHOUT_PERSON_IDS);
+        [1 => $ana] = $this->_runnerOfEachLeg();
+        $this->_radioPunchOf($ana, '31');
+
+        $this->_upload([1 => self::ANA_WITH_HER_NAME_CORRECTED, 2 => self::BEA], self::WITHOUT_PERSON_IDS);
+
+        [1 => $anaCorrected] = $this->_runnerOfEachLeg();
+        $this->assertSame([1 => self::ANA_WITH_HER_NAME_CORRECTED, 2 => self::BEA], $this->_personOfEachLeg());
+        $this->assertNotSame($ana, $anaCorrected);
+        $this->assertSame([], $this->_radioStationsOf($anaCorrected));
+    }
+
+    public function testAddNew_shouldKeepTheRunnerWithTheirRadioPunchesWhenTheirNameIsCorrectedUnderTheSamePersonId()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+        $runners = $this->_runnerOfEachLeg();
+        $this->_radioPunchOf($runners[1], '31');
+
+        $this->_upload([1 => self::ANA_WITH_HER_NAME_CORRECTED, 2 => self::BEA]);
+
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
+        $this->assertSame(['31'], $this->_radioStationsOf($runners[1]));
+    }
+
+    public function testAddNew_shouldRemoveTheLeftoverRunnersWhenAnOlderVersionLeftTwoRunnersOnEachLeg()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+        $runners = $this->_runnerOfEachLeg();
+        $this->_runnerAnOlderVersionLeftOnLeg(1, self::BEA);
+        $this->_runnerAnOlderVersionLeftOnLeg(2, self::ANA);
+
+        $this->_upload([1 => self::ANA, 2 => self::BEA], self::WITH_OTHER_TIMES);
+
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
+        $this->assertSame([1 => self::ANA, 2 => self::BEA], $this->_personOfEachLeg());
+    }
+
+    public function testAddNew_shouldReplaceTheRunnerWhenAVersionOneUploadPutsSomeoneElseOnTheirLeg()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+        [2 => $bea] = $this->_runnerOfEachLeg();
+
+        $this->_post($this->_transferOfTheTeam([1 => self::CRIS, 2 => self::BEA]), self::VERSION_ONE);
+
+        $this->assertSame([1 => self::CRIS, 2 => self::BEA], $this->_personOfEachLeg());
+        $this->assertSame($bea, $this->_runnerOfEachLeg()[2]);
+    }
+
     public function testAddNew_shouldKeepTheOtherRunnersWhenTheUploadCarriesOnlyOneLegOfTheTeam()
     {
         $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::CRIS]);
@@ -236,6 +381,27 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame([1 => self::ANA, 2 => self::BEA, 3 => self::ANA], $this->_personOfEachLeg());
     }
 
+    public function testAddNew_shouldEndWithEachPersonOnTheirNewLegWhenASwapArrivesOneLegAtATime()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+
+        $this->_upload([1 => self::BEA]);
+        $this->_upload([2 => self::ANA]);
+
+        $this->assertSame([1 => self::BEA, 2 => self::ANA], $this->_personOfEachLeg());
+    }
+
+    public function testAddNew_shouldReplaceTheRunnerWhenTheTeamComesAsOneEntryPerLegWithSomeoneElseOnTheirLeg()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+        [2 => $bea] = $this->_runnerOfEachLeg();
+
+        $this->_post($this->_transferWithOneTeamEntryPerLeg([1 => self::CRIS, 2 => self::BEA]));
+
+        $this->assertSame([1 => self::CRIS, 2 => self::BEA], $this->_personOfEachLeg());
+        $this->assertSame($bea, $this->_runnerOfEachLeg()[2]);
+    }
+
     public function testAddNew_shouldLeaveATeamAsItIsWhenTheUploadDoesNotCarryIt()
     {
         $this->_uploadTeams([
@@ -249,23 +415,25 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame($runnersOfTheOtherTeam, $this->_runnerOfEachLeg(self::OTHER_TEAM_BIB));
     }
 
-    public function testAddNew_shouldKeepEveryMemberWhenATeamThatRunsTogetherComesAgain()
+    #[DataProvider('legOfATeamThatRunsTogether')]
+    public function testAddNew_shouldKeepEveryMemberWhenATeamThatRunsTogetherComesAgain(?int $leg)
     {
-        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS]);
+        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS], $leg);
         $runners = $this->_runnerOfEachPerson();
 
-        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS]);
+        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS], $leg, self::WITH_OTHER_TIMES);
 
         $this->assertSame([self::ANA, self::BEA, self::CRIS], array_keys($runners));
         $this->assertSame($runners, $this->_runnerOfEachPerson());
     }
 
-    public function testAddNew_shouldRemoveTheMemberWhenTheyLeaveATeamThatRunsTogether()
+    #[DataProvider('legOfATeamThatRunsTogether')]
+    public function testAddNew_shouldRemoveTheMemberWhenTheyLeaveATeamThatRunsTogether(?int $leg)
     {
-        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS]);
+        $this->_uploadTogether([self::ANA, self::BEA, self::CRIS], $leg);
         [self::ANA => $ana, self::BEA => $bea] = $this->_runnerOfEachPerson();
 
-        $this->_uploadTogether([self::ANA, self::BEA]);
+        $this->_uploadTogether([self::ANA, self::BEA], $leg);
 
         $this->assertSame([self::ANA => $ana, self::BEA => $bea], $this->_runnerOfEachPerson());
     }
@@ -278,7 +446,7 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         ];
         $this->_uploadTeams($teams);
 
-        $this->_uploadTeams($teams);
+        $this->_uploadTeams($teams, self::WITH_OTHER_TIMES);
 
         $this->assertSame($teams[self::TEAM_BIB], $this->_personOfEachLeg(self::TEAM_BIB));
         $this->assertSame($teams[self::OTHER_TEAM_BIB], $this->_personOfEachLeg(self::OTHER_TEAM_BIB));
@@ -288,15 +456,87 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         );
     }
 
+    public function testAddNew_shouldKeepOneVacantRunnerPerTeamWhenEveryVacantLegCarriesTheSamePersonId()
+    {
+        $teams = [
+            self::TEAM_BIB => [1 => self::ANA, 2 => self::NOBODY_WITH_THE_ID_EVERY_VACANT_LEG_SHARES],
+            self::OTHER_TEAM_BIB => [1 => self::BEA, 2 => self::NOBODY_WITH_THE_ID_EVERY_VACANT_LEG_SHARES],
+        ];
+        $this->_uploadTeams($teams);
+        $vacantRunners = [
+            $this->_runnerOfEachLeg(self::TEAM_BIB)[2],
+            $this->_runnerOfEachLeg(self::OTHER_TEAM_BIB)[2],
+        ];
+
+        $this->_uploadTeams($teams, self::WITH_OTHER_TIMES);
+
+        $this->assertCount(2, array_unique($vacantRunners));
+        $this->assertSame($vacantRunners, [
+            $this->_runnerOfEachLeg(self::TEAM_BIB)[2],
+            $this->_runnerOfEachLeg(self::OTHER_TEAM_BIB)[2],
+        ]);
+    }
+
+    public function testAddNew_shouldReplaceTheRunnersInBothTeamsWhenTwoTeamsExchangeARunner()
+    {
+        $this->_uploadTeams([
+            self::TEAM_BIB => [1 => self::ANA, 2 => self::BEA],
+            self::OTHER_TEAM_BIB => [1 => self::CRIS, 2 => self::DANI],
+        ]);
+        [2 => $bea] = $this->_runnerOfEachLeg(self::TEAM_BIB);
+        [2 => $dani] = $this->_runnerOfEachLeg(self::OTHER_TEAM_BIB);
+        $this->_radioPunchOf($bea, '31');
+
+        $this->_uploadTeams([
+            self::TEAM_BIB => [1 => self::ANA, 2 => self::DANI],
+            self::OTHER_TEAM_BIB => [1 => self::CRIS, 2 => self::BEA],
+        ]);
+
+        [2 => $beaInTheOtherTeam] = $this->_runnerOfEachLeg(self::OTHER_TEAM_BIB);
+        $this->assertSame([1 => self::ANA, 2 => self::DANI], $this->_personOfEachLeg(self::TEAM_BIB));
+        $this->assertSame([1 => self::CRIS, 2 => self::BEA], $this->_personOfEachLeg(self::OTHER_TEAM_BIB));
+        $this->assertNotContains($beaInTheOtherTeam, [$bea, $dani]);
+        $this->assertSame([], $this->_radioStationsOf($beaInTheOtherTeam));
+    }
+
+    public function testAddNew_shouldGiveEachBibTheMembersUploadedForItWhenTwoTeamsExchangeBibs()
+    {
+        $this->_uploadTeams([
+            self::TEAM_BIB => [1 => self::ANA, 2 => self::BEA],
+            self::OTHER_TEAM_BIB => [1 => self::CRIS, 2 => self::DANI],
+        ]);
+
+        $this->_uploadTeams([
+            self::TEAM_BIB => [1 => self::CRIS, 2 => self::DANI],
+            self::OTHER_TEAM_BIB => [1 => self::ANA, 2 => self::BEA],
+        ]);
+
+        $this->assertSame([1 => self::CRIS, 2 => self::DANI], $this->_personOfEachLeg(self::TEAM_BIB));
+        $this->assertSame([1 => self::ANA, 2 => self::BEA], $this->_personOfEachLeg(self::OTHER_TEAM_BIB));
+    }
+
     public function testAddNew_shouldKeepEveryRunnerWhenTwoTeamsShareABibAndAreStoredAsOne()
     {
-        $this->_post($this->_transferWithTwoTeamsSharingABib());
+        $this->_post($this->_transferWithTwoTeamsSharingABib([]));
         $runners = $this->_runnersOfTheTeam();
 
-        $this->_post($this->_transferWithTwoTeamsSharingABib());
+        $this->_post($this->_transferWithTwoTeamsSharingABib(self::WITH_OTHER_TIMES));
 
         $this->assertCount(4, $runners);
         $this->assertSame($runners, $this->_runnersOfTheTeam());
+    }
+
+    public function testAddNew_shouldReadNoMoreWhenTwoRunnersSwapLegsThanWhenTheyAreOnlyUpdated()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA]);
+        $readsToUpdate = $this->_readsDuring(
+            fn() => $this->_upload([1 => self::ANA, 2 => self::BEA], self::WITH_OTHER_TIMES)
+        );
+
+        $readsToSwap = $this->_readsDuring(fn() => $this->_upload([1 => self::BEA, 2 => self::ANA]));
+
+        $this->assertGreaterThan(0, $readsToUpdate);
+        $this->assertLessThanOrEqual($readsToUpdate, $readsToSwap);
     }
 
     private function _upload(array $personOfEachLeg, array $options = []): array
@@ -310,16 +550,16 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         return $this->_post($this->_dataTransfer($membersByTeamBib, $options));
     }
 
-    private function _uploadTogether(array $people): array
+    private function _uploadTogether(array $people, ?int $legNumber, array $options = []): array
     {
-        $members = array_map(fn(string $person) => [self::LEG_OF_A_TEAM_THAT_RUNS_TOGETHER, $person], $people);
-        return $this->_post($this->_dataTransfer([self::TEAM_BIB => $members], self::WITHOUT_PERSON_IDS));
+        $members = array_map(fn(string $person) => [$legNumber, $person], $people);
+        return $this->_post($this->_dataTransfer([self::TEAM_BIB => $members], self::WITHOUT_PERSON_IDS + $options));
     }
 
-    private function _post(array $dataTransfer): array
+    private function _post(array $dataTransfer, string $version = self::VERSION_TWO): array
     {
         $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
-        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $dataTransfer]);
+        $this->post($this->_uploadsEndpoint($version), ['oreplay_data_transfer' => $dataTransfer]);
         return $this->assertUploadOk();
     }
 
@@ -332,12 +572,55 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         return $members;
     }
 
-    private function _transferWithTwoTeamsSharingABib(): array
+    private function _transferOfTheTeam(array $personOfEachLeg): array
     {
-        $transfer = $this->_dataTransfer([self::TEAM_BIB => [[1, self::ANA], [2, self::BEA]]], []);
+        return $this->_dataTransfer([self::TEAM_BIB => self::_membersOnTheirLegs($personOfEachLeg)], []);
+    }
+
+    private function _transferWithTwoTeamsSharingABib(array $options): array
+    {
+        $transfer = $this->_dataTransfer([self::TEAM_BIB => [[1, self::ANA], [2, self::BEA]]], $options);
         $transfer['event']['stages'][0]['classes'][0]['teams'][] = ['team_name' => 'Another team']
-            + $this->_team(self::TEAM_BIB, [[1, self::CRIS], [2, self::NOBODY]], []);
+            + $this->_team(self::TEAM_BIB, [[1, self::CRIS], [2, self::NOBODY]], $options);
         return $transfer;
+    }
+
+    private function _transferWithOneTeamEntryPerLeg(array $personOfEachLeg): array
+    {
+        $transfer = $this->_dataTransfer([], []);
+        foreach (self::_membersOnTheirLegs($personOfEachLeg) as $member) {
+            $transfer['event']['stages'][0]['classes'][0]['teams'][] = $this->_team(self::TEAM_BIB, [$member], []);
+        }
+        return $transfer;
+    }
+
+    private function _readsDuring(callable $upload): int
+    {
+        $readsBefore = $this->_readsOfThisConnectionSoFar();
+        $upload();
+        return $this->_readsOfThisConnectionSoFar() - $readsBefore;
+    }
+
+    private function _readsOfThisConnectionSoFar(): int
+    {
+        return (int)ConnectionManager::get('test')
+            ->execute("SHOW SESSION STATUS LIKE 'Com_select'")
+            ->fetchColumn(1);
+    }
+
+    private function _runnerAnOlderVersionLeftOnLeg(int $legNumber, string $person): void
+    {
+        $runners = RunnersTable::load();
+        $team = TeamsTable::load()->find()
+            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2, 'bib_number' => self::TEAM_BIB])
+            ->firstOrFail();
+        $leftover = $runners->fillNewWithStage(
+            ['leg_number' => $legNumber] + self::PEOPLE[$person],
+            Event::FIRST_EVENT,
+            StagesFixture::STAGE_FEDO_2
+        );
+        $leftover->team_id = $team->id;
+        $runners->saveOrFail($leftover);
     }
 
     private function _dataTransfer(array $membersByTeamBib, array $options): array
@@ -378,8 +661,8 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $runners = [];
         $teamResults = [];
         foreach ($members as [$legNumber, $person]) {
-            $runners[] = $this->_runner($legNumber, $person, $options);
-            $teamResults[$legNumber] = $this->_result($legNumber, $legTimeSeconds * $legNumber);
+            $runners[] = $this->_runner($legNumber, $person, $teamBib, $options);
+            $teamResults[$legNumber] = $this->_result($legNumber, $legTimeSeconds * ($legNumber ?? 1));
         }
         return [
             'id' => '',
@@ -392,12 +675,15 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         ];
     }
 
-    private function _runner(int $legNumber, string $person, array $options): array
+    private function _runner(?int $legNumber, string $person, string $teamBib, array $options): array
     {
         $runner = self::PEOPLE[$person];
         $runner['sicard'] = $options['card_of_each_leg'][$legNumber] ?? $runner['sicard'];
         if ($options['without_db_id'] ?? false) {
             unset($runner['db_id']);
+        }
+        if ($options['members_carry_the_team_bib'] ?? false) {
+            $runner['bib_number'] = $teamBib;
         }
         $legTimeSeconds = $options['leg_time_seconds'] ?? self::LEG_TIME_SECONDS;
         return $runner + [
@@ -421,16 +707,16 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $splits->saveOrFail($punch);
     }
 
-    private function _result(int $legNumber, int $timeSeconds): array
+    private function _result(?int $legNumber, int $timeSeconds): array
     {
-        return [
+        $result = [
             'id' => '',
             'start_time' => self::START_TIME,
             'time_seconds' => $timeSeconds,
             'status_code' => StatusCode::OK,
-            'leg_number' => $legNumber,
             'result_type' => ['id' => ResultType::STAGE, 'description' => 'Stage'],
         ];
+        return $legNumber === null ? $result : $result + ['leg_number' => $legNumber];
     }
 
     /**
