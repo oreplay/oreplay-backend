@@ -66,6 +66,7 @@ class RunnerImporter
     public function importTeamMember(array $runnerData, ?Runner $storedMember): Runner
     {
         $runnerData = $this->_withLegNumberFromFirstResult($runnerData);
+        Runner::assertEnoughToMatch($runnerData);
         $context = $this->_helper->getContext();
 
         $runner = $storedMember

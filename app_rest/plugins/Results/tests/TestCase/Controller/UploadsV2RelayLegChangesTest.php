@@ -54,6 +54,7 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
     private const string NOBODY = 'nobody';
     private const string NOBODY_WITH_THE_ID_EVERY_VACANT_LEG_SHARES = 'nobody with the shared id';
     private const string UNNAMED_WITH_A_BIB = 'unnamed with a bib';
+    private const string UNNAMED = 'unnamed';
     private const string VERSION_ONE = '';
     private const string VERSION_TWO = 'v2/';
     private const string START_TIME = '2001-01-01T10:00:00.000+01:00';
@@ -81,6 +82,7 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
             'db_id' => '1',
         ],
         self::UNNAMED_WITH_A_BIB => ['first_name' => '', 'last_name' => '', 'sicard' => '', 'bib_number' => '1001-2'],
+        self::UNNAMED => ['first_name' => '', 'last_name' => '', 'sicard' => ''],
     ];
 
     protected array $fixtures = [
@@ -355,6 +357,17 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
 
         $this->assertSame([1 => self::CRIS, 2 => self::BEA], $this->_personOfEachLeg());
         $this->assertSame($bea, $this->_runnerOfEachLeg()[2]);
+    }
+
+    public function testAddNew_shouldRefuseTheUploadWhenAMemberHasNoNameNoBibAndNoPersonId()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $transfer = $this->_transferOfTheTeam([1 => self::ANA, 2 => self::UNNAMED]);
+
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $transfer]);
+
+        $json = $this->assertUploadRejected(400);
+        $this->assertStringContainsString('cannot be empty', json_encode($json['meta']['messages']));
     }
 
     public function testAddNew_shouldKeepTheOtherRunnersWhenTheUploadCarriesOnlyOneLegOfTheTeam()
