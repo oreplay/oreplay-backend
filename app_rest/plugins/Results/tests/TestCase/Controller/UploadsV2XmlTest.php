@@ -10,6 +10,7 @@ use Cake\Cache\Cache;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\Consts\UploadTypes;
 use Results\Model\Entity\Event;
+use Results\Model\Entity\Runner;
 use Results\Model\Entity\RunnerResult;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\RawUploadsTable;
@@ -329,41 +330,28 @@ class UploadsV2XmlTest extends ApiCommonErrorsTest
             'the comment is the order to show, including radio 35 that no runner has reached yet');
     }
 
-    private function _isNcOfRunner2(): bool
-    {
-        $runner = RunnersTable::load()->find()
-            ->where([
-                'event_id' => Event::FIRST_EVENT,
-                'stage_id' => StagesFixture::STAGE_FEDO_2,
-                'first_name' => 'Name 2',
-                'last_name' => 'Surname 2',
-            ])
-            ->firstOrFail();
-        return (bool)$runner->is_nc;
-    }
-
     public function testAddNew_shouldMarkARunnerNotCompetingWhenAReUploadFlagsIt()
     {
         $this->_postXml('nc-reupload/1-all-ok.xml');
         $this->assertUploadOk();
-        $this->assertFalse($this->_isNcOfRunner2());
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', false);
 
         $this->_postXml('nc-reupload/2-runner2-nc.xml');
         $this->assertUploadOk();
 
-        $this->assertTrue($this->_isNcOfRunner2());
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
     }
 
     public function testAddNew_shouldClearNotCompetingWhenAReUploadNoLongerFlagsIt()
     {
         $this->_postXml('nc-reupload/2-runner2-nc.xml');
         $this->assertUploadOk();
-        $this->assertTrue($this->_isNcOfRunner2());
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
 
         $this->_postXml('nc-reupload/1-all-ok.xml');
         $this->assertUploadOk();
 
-        $this->assertFalse($this->_isNcOfRunner2());
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', false);
     }
 
     public function testAddNew_shouldSkipAnUnchangedClassOnASecondIdenticalXmlUpload()
@@ -404,9 +392,9 @@ class UploadsV2XmlTest extends ApiCommonErrorsTest
         $this->assertEquals('maolia', $runner->first_name);
     }
 
-    private function _storedRunnerWithBib(string $bib): \Results\Model\Entity\Runner
+    private function _storedRunnerWithBib(string $bib): Runner
     {
-        /** @var \Results\Model\Entity\Runner $runner */
+        /** @var Runner $runner */
         $runner = RunnersTable::load()->find()
             ->where(['stage_id' => StagesFixture::STAGE_FEDO_2, 'bib_number' => $bib])
             ->firstOrFail();
