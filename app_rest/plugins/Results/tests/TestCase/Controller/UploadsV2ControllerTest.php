@@ -1213,8 +1213,12 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
 
         $this->_uploadNcReupload($this->_ncReuploadJson('1-all-ok.json'));
 
-        $this->assertEquals(-2, $this->_storedRunnerNamed('Name 2', 'Surname 2')->bib_number);
+        $removedRunner = $this->_storedRunnerNamed('Name 2', 'Surname 2');
+        $this->assertEquals(-2, $removedRunner->bib_number);
         $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
+        $notes = RunnerResultsTable::load()->find()->where(['runner_id' => $removedRunner->id])
+            ->all()->extract('note')->toList();
+        $this->assertSame(['duplicated'], $notes, 'the reason of the removal survives the re-upload');
     }
 
     private function _uploadFinishTimesWithFirstRunner(array $changes): void
@@ -1311,6 +1315,9 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($runnerId, $runner->id);
         $this->assertEquals('-125', $runner->bib_number);
         $this->assertEquals('7777777', $runner->sicard);
+        $results = RunnerResultsTable::load()->find()->where(['runner_id' => $runnerId])->all();
+        $this->assertSame(['duplicated'], $results->extract('note')->toList(),
+            'the reason of the removal survives the re-upload');
     }
 
     /**

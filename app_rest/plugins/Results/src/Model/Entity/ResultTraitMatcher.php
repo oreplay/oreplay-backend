@@ -57,13 +57,16 @@ trait ResultTraitMatcher
     /**
      * A reused row is saved as an UPDATE of the dirty fields only, so every result field the upload does not
      * carry is set back to its column default, as if the row had been inserted fresh. The fields that match
-     * the upload to the stored result (stage_order, leg_number) are kept.
+     * the upload to the stored result (stage_order, leg_number) are kept, and so are $fieldsToKeep.
+     *
+     * @param string[] $fieldsToKeep
      */
-    public function resetFieldsTheUploadOmits(TableSchemaInterface $schema): static
+    public function resetFieldsTheUploadOmits(TableSchemaInterface $schema, array $fieldsToKeep = []): static
     {
+        $keptFields = array_merge(['stage_order', 'leg_number'], $fieldsToKeep);
         foreach ($this->_accessible as $field => $isAccessible) {
-            $isMatchingKey = in_array($field, ['stage_order', 'leg_number'], true);
-            if ($isAccessible !== true || $isMatchingKey || $this->isDirty($field)) {
+            $isKept = in_array($field, $keptFields, true);
+            if ($isAccessible !== true || $isKept || $this->isDirty($field)) {
                 continue;
             }
             $this->_fields[$field] = $schema->getColumn($field)['default'] ?? null;

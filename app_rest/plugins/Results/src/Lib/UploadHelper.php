@@ -243,7 +243,10 @@ class UploadHelper
                 if (!$isRadiosAfterDownload) {
                     // the upload replaces the stored result, so what it omits must not survive from the old row;
                     // radios after a download only add punches to the downloaded result and keep its finish data
-                    $resultToSave->resetFieldsTheUploadOmits($this->_resultsSchemaOf($resultToSave));
+                    $resultToSave->resetFieldsTheUploadOmits(
+                        $this->_resultsSchemaOf($resultToSave),
+                        $this->_fieldsTheOrganizerSetOn($participant)
+                    );
                 }
             } else {
                 // if there is more than one result, we remove them all to avoid duplicates
@@ -254,6 +257,17 @@ class UploadHelper
             }
         }
         return $participant;
+    }
+
+    /**
+     * RunnersTable::removeFromRanking() writes the reason in the result's note and negates its points_final.
+     * No upload carries that removal, so a re-upload must not reset those fields to their defaults.
+     *
+     * @return string[]
+     */
+    private function _fieldsTheOrganizerSetOn(Runner|Team $participant): array
+    {
+        return $participant->isRemovedFromRanking() ? ['note', 'points_final'] : [];
     }
 
     private function _resultsSchemaOf(RunnerResult|TeamResult $result): TableSchemaInterface
