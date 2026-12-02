@@ -87,7 +87,10 @@ class TeamsTable extends AppTable
     ): Team {
         $this->getStoredAllParticipantsInClass($eventId, $stageId, $class->id);
         try {
-            $team = $this->matchTeam($teamData, $class)->applyUploadedNc($teamData);
+            $team = $this->matchTeam($teamData, $class);
+            if ($this->claimParticipant($team)) {
+                $team->applyUploadedNc($teamData);
+            }
         } catch (NotFoundException $e) {
             /** @var Team $team */
             $team = $this->fillNewWithStage($teamData, $eventId, $stageId);
