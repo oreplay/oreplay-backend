@@ -8,6 +8,7 @@ use Cake\TestSuite\TestCase;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\Consts\UploadTypes;
 use Results\Lib\Import\TeamImporter;
+use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Runner;
 use Results\Model\Entity\Stage;
@@ -42,6 +43,24 @@ class TeamsTableTest extends TestCase
     {
         parent::setUp();
         $this->Teams = TeamsTable::load();
+    }
+
+    /**
+     * A second payload row with the bib of an already matched team is another team colliding with it, so it
+     * must not change the NC flag the first row set.
+     */
+    public function testCreateTeamIfNotExists_shouldLetOnlyTheFirstRowSharingABibSetTheNcFlag()
+    {
+        $class = new ClassEntity();
+        $class->id = ClassEntity::ME;
+        $firstRow = ['bib_number' => '301', 'team_name' => 'First Team', 'is_nc' => false];
+        $collidingRow = ['bib_number' => '301', 'team_name' => 'Another Team', 'is_nc' => true];
+
+        $this->Teams->createTeamIfNotExists(Event::FIRST_EVENT, Stage::FIRST_STAGE, $firstRow, $class);
+        $team = $this->Teams->createTeamIfNotExists(Event::FIRST_EVENT, Stage::FIRST_STAGE, $collidingRow, $class);
+
+        $this->assertSame(Team::FIRST_TEAM, $team->id);
+        $this->assertFalse((bool)$team->is_nc);
     }
 
     public function testFindTeamsInStage()
