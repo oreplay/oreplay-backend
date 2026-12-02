@@ -136,13 +136,16 @@ class RunnersTable extends AppTable
                 $this->reindexParticipant($runner, $keysBeforeUpdate);
             }
         } catch (NotFoundException $e) {
-            /** @var Runner $runner */
-            $runner = $this->fillNewWithStage($runnerData, $eventId, $stageId);
-            $this->addParticipantInClass($runner, $class->id ?: '');
+            $runner = $this->_createInClass($runnerData, $eventId, $stageId, $class);
         }
         return $runner;
     }
 
+    /**
+     * A ranking copies the participants of each source stage into its own stage. The copy is not an upload:
+     * a runner already copied from an earlier stage keeps its fields, since the NC flag or bib of one stage
+     * must not overwrite those of another.
+     */
     public function duplicateIfNotExists(
         string $eventId,
         string $stageId,
@@ -150,7 +153,20 @@ class RunnersTable extends AppTable
         ClassEntity $class
     ): Runner {
         $runnerData = $participant->toArrayWithoutID();
-        return $this->createRunnerIfNotExists($eventId, $stageId, $runnerData, $class);
+        $this->getStoredAllParticipantsInClass($eventId, $stageId, $class->id);
+        try {
+            return $this->matchRunner($runnerData, $class);
+        } catch (NotFoundException $e) {
+            return $this->_createInClass($runnerData, $eventId, $stageId, $class);
+        }
+    }
+
+    private function _createInClass(array $runnerData, string $eventId, string $stageId, ClassEntity $class): Runner
+    {
+        /** @var Runner $runner */
+        $runner = $this->fillNewWithStage($runnerData, $eventId, $stageId);
+        $this->addParticipantInClass($runner, $class->id ?: '');
+        return $runner;
     }
 
     /**
