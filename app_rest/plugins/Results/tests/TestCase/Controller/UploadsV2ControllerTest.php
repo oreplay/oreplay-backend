@@ -2085,6 +2085,60 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         $this->_assert2ndUploadPartialSplitsFromDownload($position, $s1time, $s2time);
     }
 
+    public function testAddNew_shouldKeepTheFinishDataWhenRadiosArriveAfterTheFinishTimes()
+    {
+        Cache::clear();
+        ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);
+        $finishData = [
+            'position' => 1,
+            'finish_time' => '2024-01-16T10:30:00+00:00',
+            'time_seconds' => 3600,
+            'status_code' => StatusCode::OK,
+        ];
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_finishTimesUploadOfTheFirstRadioRunner($finishData));
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => IntermediateExamples::intermediateResults()]);
+        $this->assertUploadOk();
+
+        $this->assertEquals(
+            $finishData,
+            $this->_finishDataOfRunnerWithBib('1'),
+            'A radio upload only adds punches, so the finish data of the earlier finish-times upload must survive it'
+        );
+    }
+
+    private function _finishTimesUploadOfTheFirstRadioRunner(array $finishData): array
+    {
+        $data = IntermediateExamples::intermediateResults();
+        $data['configuration'] = array_merge(
+            $data['configuration'],
+            UploadConfigChecker::configurationFor(UploadTypes::FINISH_TIMES)
+        );
+        $firstRunnerResult = $data['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'][0];
+        $data['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'][0]
+            = array_merge($firstRunnerResult, $finishData);
+        return ['oreplay_data_transfer' => $data];
+    }
+
+    private function _finishDataOfRunnerWithBib(string $bibNumber): array
+    {
+        /** @var Runner $runner */
+        $runner = RunnersTable::load()->find()
+            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2, 'bib_number' => $bibNumber])
+            ->contain(RunnerResultsTable::name())
+            ->firstOrFail();
+        $result = $runner->runner_results[0];
+        return [
+            'position' => $result->position,
+            'finish_time' => $result->finish_time?->toIso8601String(),
+            'time_seconds' => $result->time_seconds,
+            'status_code' => $result->status_code,
+        ];
+    }
+
     private function _prepare1stUploadPartialSplitsFromDownload(array $data, int $position, string $s1time, string $s2time): array
     {
         $data['configuration'] = [
