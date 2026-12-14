@@ -279,7 +279,7 @@ class Runner extends AppEntity implements ParticipantInterface
 
     public static function legDeclaredBy(array $runnerData): int
     {
-        return (int)($runnerData['runner_results'][0]['leg_number'] ?? 0);
+        return (int)($runnerData['leg_number'] ?? $runnerData['runner_results'][0]['leg_number'] ?? 0);
     }
 
     public function getMatchedRunner(array $runnerData, ClassEntity $class = null): ?Runner

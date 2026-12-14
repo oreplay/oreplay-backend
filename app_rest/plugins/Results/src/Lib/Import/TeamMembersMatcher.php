@@ -15,6 +15,7 @@ class TeamMembersMatcher
      */
     private array $_unpaired;
     private array $_uploadedMembers = [];
+    private array $_uploadedClaimingALeg = [];
 
     /**
      * @param Runner[] $storedMembers
@@ -32,6 +33,8 @@ class TeamMembersMatcher
     public function pair(array $uploadedMembers): array
     {
         $this->_uploadedMembers = array_merge($this->_uploadedMembers, array_values($uploadedMembers));
+        $claimingALeg = array_filter($uploadedMembers, fn(array $runnerData) => self::_claimsALeg($runnerData));
+        $this->_uploadedClaimingALeg = array_merge($this->_uploadedClaimingALeg, array_values($claimingALeg));
         $paired = array_fill_keys(array_keys($uploadedMembers), null);
         foreach (self::LEG_HAS_TO_MATCH_IN_EACH_ROUND as $legHasToMatch) {
             foreach (self::_inLegOrder($uploadedMembers) as $key => $runnerData) {
@@ -47,7 +50,7 @@ class TeamMembersMatcher
     public function replaced(): array
     {
         return array_values(array_filter($this->_unpaired,
-            fn(Runner $stored) => self::_someoneRunsTheLegOf($stored, $this->_uploadedMembers)));
+            fn(Runner $stored) => self::_someoneRunsTheLegOf($stored, $this->_uploadedClaimingALeg)));
     }
 
     private function _takeThePersonOf(array $runnerData, bool $legHasToMatch): ?Runner
@@ -71,6 +74,11 @@ class TeamMembersMatcher
     {
         uasort($uploadedMembers, fn(array $a, array $b) => Runner::legDeclaredBy($a) <=> Runner::legDeclaredBy($b));
         return $uploadedMembers;
+    }
+
+    private static function _claimsALeg(array $runnerData): bool
+    {
+        return Runner::legDeclaredBy($runnerData) || !empty($runnerData['runner_results']);
     }
 
     private static function _someoneRunsTheLegOf(Runner $stored, array $uploadedMembers): bool

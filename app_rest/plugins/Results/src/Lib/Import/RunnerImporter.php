@@ -54,7 +54,7 @@ class RunnerImporter
 
     public function import(array $runnerData, ClassEntity $class): Runner
     {
-        $runnerData = $this->_withLegNumberFromFirstResult($runnerData);
+        $runnerData = $this->_withTheLegItDeclares($runnerData);
         $context = $this->_helper->getContext();
 
         $runner = $this->_helper->getMetrics()->measure(UploadMetrics::CLUBS, fn() => $this->_runners
@@ -65,7 +65,7 @@ class RunnerImporter
 
     public function importTeamMember(array $runnerData, ?Runner $storedMember): Runner
     {
-        $runnerData = $this->_withLegNumberFromFirstResult($runnerData);
+        $runnerData = $this->_withTheLegItDeclares($runnerData);
         Runner::assertEnoughToMatch($runnerData);
         $context = $this->_helper->getContext();
 
@@ -112,10 +112,11 @@ class RunnerImporter
         return $runner;
     }
 
-    private function _withLegNumberFromFirstResult(array $runnerData): array
+    private function _withTheLegItDeclares(array $runnerData): array
     {
-        if (!isset($runnerData['leg_number']) && isset($runnerData['runner_results'][0]['leg_number'])) {
-            $runnerData['leg_number'] = $runnerData['runner_results'][0]['leg_number'];
+        $leg = Runner::legDeclaredBy($runnerData);
+        if ($leg) {
+            $runnerData['leg_number'] = $leg;
         }
         return $runnerData;
     }

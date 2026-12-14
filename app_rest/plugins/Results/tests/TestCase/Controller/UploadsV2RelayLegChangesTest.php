@@ -62,6 +62,8 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
     private const int OTHER_LEG_TIME_SECONDS = 1900;
     private const array WITH_OTHER_TIMES = ['leg_time_seconds' => self::OTHER_LEG_TIME_SECONDS];
     private const array WITHOUT_PERSON_IDS = ['without_db_id' => true];
+    private const array AS_AN_ENTRY_LIST = ['entry_list' => true];
+    private const null WITHOUT_A_LEG = null;
     private const array WITH_THE_TEAM_BIB_ON_EVERY_MEMBER = ['members_carry_the_team_bib' => true];
     private const array PEOPLE = [
         self::ANA => ['first_name' => 'Ana', 'last_name' => 'Prado', 'sicard' => '8100001', 'db_id' => '6201'],
@@ -380,6 +382,45 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         $this->assertSame($runners, $this->_runnerOfEachLeg());
     }
 
+    public function testAddNew_shouldReplaceTheRunnerWhenAnEntryListPutsSomeoneElseOnTheirLeg()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::CRIS], self::AS_AN_ENTRY_LIST);
+        [1 => $ana, 2 => $bea, 3 => $cris] = $this->_runnerOfEachLeg();
+
+        $json = $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::DANI], self::AS_AN_ENTRY_LIST);
+
+        [1 => $runnerOfLeg1, 2 => $runnerOfLeg2, 3 => $dani] = $this->_runnerOfEachLeg();
+        $this->assertSame([1 => self::ANA, 2 => self::BEA, 3 => self::DANI], $this->_personOfEachLeg());
+        $this->assertSame([$ana, $bea], [$runnerOfLeg1, $runnerOfLeg2]);
+        $this->assertNotSame($cris, $dani);
+        $this->assertContains(
+            UploadMetrics::CODE_TEAM_MEMBER_REPLACED,
+            array_column($json['meta']['messages'], 'code')
+        );
+    }
+
+    public function testAddNew_shouldKeepTheOtherRunnersWithTheirRadioPunchesWhenOnlyOneMemberComesWithoutALegOrAResult()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::CRIS]);
+        $runners = $this->_runnerOfEachLeg();
+        $this->_radioPunchOf($runners[2], '32');
+
+        $this->_uploadTogether([self::ANA], self::WITHOUT_A_LEG, self::AS_AN_ENTRY_LIST);
+
+        $this->assertSame($runners, $this->_runnerOfEachLeg());
+        $this->assertSame(['32'], $this->_radioStationsOf($runners[2]));
+    }
+
+    public function testAddNew_shouldMoveBothRunnersWhenAnEntryListSwapsTheirLegs()
+    {
+        $this->_upload([1 => self::ANA, 2 => self::BEA, 3 => self::CRIS]);
+        [1 => $ana, 2 => $bea, 3 => $cris] = $this->_runnerOfEachLeg();
+
+        $this->_upload([1 => self::ANA, 2 => self::CRIS, 3 => self::BEA], self::AS_AN_ENTRY_LIST);
+
+        $this->assertSame([1 => $ana, 2 => $cris, 3 => $bea], $this->_runnerOfEachLeg());
+    }
+
     public function testAddNew_shouldKeepBothRunnersOfAPersonWhenTheLegsOfTheTeamArriveOneAtATime()
     {
         $this->_upload([1 => self::ANA]);
@@ -642,11 +683,12 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         foreach ($membersByTeamBib as $teamBib => $members) {
             $teams[] = $this->_team((string)$teamBib, $members, $options);
         }
+        $isEntryList = $options['entry_list'] ?? false;
         return [
             'configuration' => [
                 'source' => 'OSv12',
-                'contents' => 'ResultList',
-                'results_type' => 'Totals',
+                'contents' => $isEntryList ? 'EntryList' : 'ResultList',
+                'results_type' => $isEntryList ? 'Other' : 'Totals',
                 'one_stage' => true,
             ],
             'event' => [
@@ -677,13 +719,14 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
             $runners[] = $this->_runner($legNumber, $person, $teamBib, $options);
             $teamResults[$legNumber] = $this->_result($legNumber, $legTimeSeconds * ($legNumber ?? 1));
         }
+        $isEntryList = $options['entry_list'] ?? false;
         return [
             'id' => '',
             'uuid' => '',
             'legs' => count($teamResults),
             'bib_number' => $teamBib,
             'team_name' => 'CMA-SENIOR FEM-' . $teamBib,
-            'team_results' => array_values($teamResults),
+            'team_results' => $isEntryList ? [] : array_values($teamResults),
             'runners' => $runners,
         ];
     }
@@ -698,12 +741,12 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         if ($options['members_carry_the_team_bib'] ?? false) {
             $runner['bib_number'] = $teamBib;
         }
+        $runner += ['id' => '', 'uuid' => ''];
+        if ($options['entry_list'] ?? false) {
+            return $runner + ['leg_number' => $legNumber];
+        }
         $legTimeSeconds = $options['leg_time_seconds'] ?? self::LEG_TIME_SECONDS;
-        return $runner + [
-            'id' => '',
-            'uuid' => '',
-            'runner_results' => [$this->_result($legNumber, $legTimeSeconds)],
-        ];
+        return $runner + ['runner_results' => [$this->_result($legNumber, $legTimeSeconds)]];
     }
 
     private function _radioPunchOf(string $runnerId, string $station): void
