@@ -244,8 +244,13 @@ class Runner extends AppEntity implements ParticipantInterface
         if (!$this->leg_number) {
             return false;
         }
-        $leg = $runnerData['runner_results'][0]['leg_number'] ?? null;
+        $leg = self::legDeclaredBy($runnerData);
         return $leg && $leg != $this->leg_number;
+    }
+
+    public static function legDeclaredBy(array $runnerData): int
+    {
+        return (int)($runnerData['runner_results'][0]['leg_number'] ?? 0);
     }
 
     public function getMatchedRunner(array $runnerData, ClassEntity $class = null): ?Runner
