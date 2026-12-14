@@ -46,7 +46,8 @@ class TeamMembersMatcher
      */
     public function replaced(): array
     {
-        return array_values(array_filter($this->_unpaired, fn(Runner $stored) => $this->_someoneRunsTheLegOf($stored)));
+        return array_values(array_filter($this->_unpaired,
+            fn(Runner $stored) => self::_someoneRunsTheLegOf($stored, $this->_uploadedMembers)));
     }
 
     private function _takeThePersonOf(array $runnerData, bool $legHasToMatch): ?Runner
@@ -55,7 +56,7 @@ class TeamMembersMatcher
             if ($legHasToMatch && !$stored->runsTheLegOf($runnerData)) {
                 continue;
             }
-            if (!$legHasToMatch && !$this->_someoneRunsTheLegOf($stored)) {
+            if (!$legHasToMatch && !self::_someoneRunsTheLegOf($stored, $this->_uploadedMembers)) {
                 continue;
             }
             if ($stored->isSamePersonAs($runnerData)) {
@@ -68,18 +69,13 @@ class TeamMembersMatcher
 
     private static function _inLegOrder(array $uploadedMembers): array
     {
-        uasort($uploadedMembers, fn(array $a, array $b) => self::_legOf($a) <=> self::_legOf($b));
+        uasort($uploadedMembers, fn(array $a, array $b) => Runner::legDeclaredBy($a) <=> Runner::legDeclaredBy($b));
         return $uploadedMembers;
     }
 
-    private static function _legOf(array $runnerData): int
+    private static function _someoneRunsTheLegOf(Runner $stored, array $uploadedMembers): bool
     {
-        return (int)($runnerData['runner_results'][0]['leg_number'] ?? 0);
-    }
-
-    private function _someoneRunsTheLegOf(Runner $stored): bool
-    {
-        foreach ($this->_uploadedMembers as $runnerData) {
+        foreach ($uploadedMembers as $runnerData) {
             if ($stored->runsTheLegOf($runnerData)) {
                 return true;
             }

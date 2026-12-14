@@ -81,7 +81,7 @@ class RunnerImporter
         if ($storedMember->runsTheLegOf($runnerData)) {
             return $storedMember;
         }
-        $leg = (int)$runnerData['runner_results'][0]['leg_number'];
+        $leg = Runner::legDeclaredBy($runnerData);
         $this->_helper->getExistingResults()->moveResultsOfRunnerToLeg($storedMember, $leg);
         $storedMember->takeTheLegOf($leg, $runnerData);
         return $storedMember;
