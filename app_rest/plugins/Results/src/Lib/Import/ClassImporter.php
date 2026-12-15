@@ -8,7 +8,6 @@ use Results\Lib\UploadHelper;
 use Results\Lib\UploadMetrics;
 use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Runner;
-use Results\Model\Entity\Team;
 use Results\Model\Table\ClassesTable;
 use Results\Model\Table\CourseControlsTable;
 use Results\Model\Table\CoursesTable;
@@ -124,30 +123,9 @@ class ClassImporter
         $teamArray = $classArray['teams'] ?? [];
         $class->teams = $helper->getMetrics()->measure(
             UploadMetrics::PARTICIPANTS_LOOP,
-            fn() => $this->_importEachTeam($teamArray, $class, $importer, $helper)
+            fn() => $importer->importAll($teamArray, $class)
         );
         return $class;
-    }
-
-    /**
-     * @return Team[]
-     */
-    private function _importEachTeam(
-        array $teamArray,
-        ClassEntity $class,
-        TeamImporter $importer,
-        UploadHelper $helper
-    ): array {
-        $metrics = $helper->getMetrics();
-        $teams = [];
-        foreach ($teamArray as $teamData) {
-            $teams[] = $metrics->measure(
-                UploadMetrics::PARTICIPANTS_IN_LOOP,
-                fn() => $importer->import($teamData, $class)
-            );
-        }
-        $importer->softDeleteReplacedMembers();
-        return $teams;
     }
 
     private function _teamsTable(): TeamsTable

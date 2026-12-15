@@ -70,7 +70,24 @@ class TeamImporter
         return $missingLegs;
     }
 
-    public function import(array $teamData, ClassEntity $class): Team
+    /**
+     * @return Team[]
+     */
+    public function importAll(array $teamArray, ClassEntity $class): array
+    {
+        $metrics = $this->_helper->getMetrics();
+        $teams = [];
+        foreach ($teamArray as $teamData) {
+            $teams[] = $metrics->measure(
+                UploadMetrics::PARTICIPANTS_IN_LOOP,
+                fn() => $this->_import($teamData, $class)
+            );
+        }
+        $this->_softDeleteReplacedMembers();
+        return $teams;
+    }
+
+    private function _import(array $teamData, ClassEntity $class): Team
     {
         $metrics = $this->_helper->getMetrics();
         $context = $this->_helper->getContext();
@@ -127,7 +144,7 @@ class TeamImporter
         return $this->_matchersByTeamId[$team->id];
     }
 
-    public function softDeleteReplacedMembers(): void
+    private function _softDeleteReplacedMembers(): void
     {
         foreach ($this->_matchersByTeamId as $teamId => $matcher) {
             $team = $this->_teamsById[$teamId];
