@@ -704,7 +704,11 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         unset($jsonDecoded['meta']['human']);
         unset($jsonDecoded['meta']['timings']);
         $this->assertEquals($expectedMeta, $jsonDecoded['meta']);
-        $this->assertStringContainsString('Updated (<b>Duplicated runner Sara Alonso 1</b>) 1 classes, 1 courses', $human);
+        $this->assertStringContainsString(
+            'Updated (<b>Duplicated runner Sonia Estibaliz 1; Duplicated runner Elena Rodriguez 1</b>)'
+            . ' 1 classes, 1 courses',
+            $human
+        );
 
         $dbSplits = SplitsTable::load()->find()
             ->where(['Splits.created >' => new FrozenTime('-1 minute')])

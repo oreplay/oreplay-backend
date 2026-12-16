@@ -44,9 +44,17 @@ abstract class AppTable extends RestApiTable
         /** @var AppEntity $entity */
         $entity = $this->newEmptyEntity();
         $entity->id = Text::uuid();
-        $schema = $this->getSchema();
-        $timezone = $this->getConnection()->config()['timezone'] ?? 'UTC';
-        return $entity->fastPatch($data, $schema, $timezone);
+        return $entity->fastPatch($data, $this->getSchema(), $this->_connectionTimezone());
+    }
+
+    public function patchChangedFields(AppEntity $entity, array $data): AppEntity
+    {
+        return $entity->patchChangedFields($data, $this->getSchema(), $this->_connectionTimezone());
+    }
+
+    private function _connectionTimezone(): string
+    {
+        return $this->getConnection()->config()['timezone'] ?? 'UTC';
     }
 
     public function findWhereEventAndStage(UploadContext $context): Query

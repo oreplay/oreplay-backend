@@ -13,6 +13,24 @@ class AppEntity extends RestApiEntity
 {
     public function fastPatch(array $data, TableSchema $schema, string $timezone)
     {
+        foreach ($this->_storableFieldsSentIn($data, $schema, $timezone) as $field => $newFieldValue) {
+            $this->_fields[$field] = $newFieldValue;
+            $this->setDirty($field);
+        }
+        return $this;
+    }
+
+    public function patchChangedFields(array $data, TableSchema $schema, string $timezone): static
+    {
+        foreach ($this->_storableFieldsSentIn($data, $schema, $timezone) as $field => $newFieldValue) {
+            $this->set($field, $newFieldValue);
+        }
+        return $this;
+    }
+
+    private function _storableFieldsSentIn(array $data, TableSchema $schema, string $timezone): array
+    {
+        $storableFields = [];
         foreach ($this->_accessible as $field => $isAccessible) {
             $newFieldValue = $data[$field] ?? null;
             if ($isAccessible === true && $newFieldValue !== null) {
@@ -21,10 +39,9 @@ class AppEntity extends RestApiEntity
                     $newFieldValue = new FrozenTime($newFieldValue);// convert frozen time
                     $newFieldValue = $newFieldValue->setTimezone($timezone);
                 }
-                $this->_fields[$field] = $newFieldValue;
-                $this->setDirty($field);
+                $storableFields[$field] = $newFieldValue;
             }
         }
-        return $this;
+        return $storableFields;
     }
 }

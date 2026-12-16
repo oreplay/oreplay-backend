@@ -9,6 +9,7 @@ use Cake\Http\Exception\NotFoundException;
 use Cake\ORM\Behavior\TimestampBehavior;
 use Cake\ORM\Query;
 use RestApi\Model\ORM\RestApiSelectQuery;
+use Results\Model\Entity\AppEntity;
 use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Team;
 use Results\Model\Traits\StoredParticipantTrait;
@@ -117,6 +118,11 @@ class TeamsTable extends AppTable
             $this->addParticipantInClass($team, $class->id);
         }
         return $team;
+    }
+
+    public function patchChangedFields(AppEntity $team, array $teamData): AppEntity
+    {
+        return parent::patchChangedFields($team, self::_withStorableName($teamData));
     }
 
     private static function _withStorableName(array $teamData): array

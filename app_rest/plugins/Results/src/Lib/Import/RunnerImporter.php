@@ -59,6 +59,7 @@ class RunnerImporter
 
         $runner = $this->_helper->getMetrics()->measure(UploadMetrics::CLUBS, fn() => $this->_runners
             ->createRunnerIfNotExists($context->getEventId(), $context->getStageId(), $runnerData, $class));
+        $this->_runners->patchChangedFields($runner, $runnerData);
 
         return $this->_importResultsAndClubInto($runner, $runnerData);
     }
@@ -72,6 +73,7 @@ class RunnerImporter
         $runner = $storedMember
             ? $this->_onTheLegOf($storedMember, $runnerData)
             : $this->_runners->newTeamMember($context->getEventId(), $context->getStageId(), $runnerData);
+        $this->_runners->patchChangedFields($runner, $runnerData);
 
         return $this->_importResultsAndClubInto($runner, $runnerData);
     }

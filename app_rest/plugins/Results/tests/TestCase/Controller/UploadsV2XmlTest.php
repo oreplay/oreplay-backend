@@ -39,7 +39,7 @@ use Results\Test\Fixture\TokensFixture;
 class UploadsV2XmlTest extends ApiCommonErrorsTest
 {
     use UploadResponseTrait;
-    use NcUploadTrait;
+    use ReuploadTrait;
 
     private const EVENT_TIME_ZONE = 'Europe/Madrid';
 
@@ -643,5 +643,65 @@ class UploadsV2XmlTest extends ApiCommonErrorsTest
 
         $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
         $this->_assertNcEverywhere('Name 1', 'Surname 1', false);
+    }
+
+    public function testAddNew_shouldFlagAsNcARunnerThatAReuploadDeclaresNotCompeting()
+    {
+        $this->_postXml('nc-reupload/1-all-ok.xml');
+        $this->assertUploadOk();
+        $this->_postXml('nc-reupload/2-runner2-nc.xml');
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
+        $this->_assertNcEverywhere('Name 1', 'Surname 1', false);
+    }
+
+    public function testAddNew_shouldClearTheNcFlagOfARunnerThatAReuploadDeclaresCompeting()
+    {
+        $this->_postXml('nc-reupload/2-runner2-nc.xml');
+        $this->assertUploadOk();
+        $this->_postXml('nc-reupload/1-all-ok.xml');
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', false);
+    }
+
+    public function testAddNew_shouldUpdateTheRunnerDetailsAReuploadCorrects()
+    {
+        $corrected = str_replace([
+            '<EntryId>1002</EntryId>' . "\n" . '<Person sex="M">',
+            '<Given>Name 2</Given>',
+            '<Family>Surname 2</Family>',
+            '<Organisation><Id>2</Id><Name>Club 2</Name><ShortName>Club 2</ShortName></Organisation>',
+            '<BibNumber>2</BibNumber>',
+            '<ControlCard>9000002</ControlCard>',
+        ], [
+            '<EntryId>1002</EntryId>' . "\n" . '<Person sex="F">',
+            '<Given>Corrected Name</Given>',
+            '<Family>Corrected Surname</Family>',
+            '<Organisation><Id>9</Id><Name>Club 9</Name><ShortName>Club 9</ShortName></Organisation>',
+            '<BibNumber>22</BibNumber>',
+            '<ControlCard>9000022</ControlCard>',
+        ], file_get_contents($this->_asset('nc-reupload/1-all-ok.xml')));
+        $this->_postXml('nc-reupload/1-all-ok.xml');
+        $this->assertUploadOk();
+
+        $this->_postXmlBody($corrected);
+        $this->assertUploadOk();
+
+        $this->_assertRunnerDetailsEverywhere('1002', [
+            'sicard' => '9000022',
+            'first_name' => 'Corrected Name',
+            'last_name' => 'Corrected Surname',
+            'bib_number' => '22',
+            'sex' => 'F',
+            'club' => 'Club 9',
+        ], [
+            'full_name' => 'Corrected Name Corrected Surname',
+            'sicard' => '9000022',
+            'bib_number' => '22',
+            'sex' => 'F',
+            'club' => 'Club 9',
+        ]);
     }
 }

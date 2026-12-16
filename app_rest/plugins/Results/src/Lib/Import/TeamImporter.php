@@ -94,6 +94,7 @@ class TeamImporter
 
         $team = $metrics->measure(UploadMetrics::CLUBS, fn() => $this->_teams
             ->createTeamIfNotExists($context->getEventId(), $context->getStageId(), $teamData, $class));
+        $this->_teams->patchChangedFields($team, $teamData);
 
         $results = $teamData['team_results'] ?? [];
         if (!$results) {

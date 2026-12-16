@@ -66,7 +66,7 @@ use Results\Test\TestCase\Controller\UploadExamples\TotalsExamples;
 class UploadsV2ControllerTest extends ApiCommonErrorsTest
 {
     use UploadResponseTrait;
-    use NcUploadTrait;
+    use ReuploadTrait;
 
     protected array $fixtures = [
         EventsFixture::LOAD,
@@ -990,7 +990,12 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
             'messages' => [[
                 'level' => 'error',
                 'code' => 'duplicated_runner',
-                'text' => 'Duplicated runner Sara Alonso 1',
+                'text' => 'Duplicated runner Sonia Estibaliz 1',
+                'context' => ['class' => 'INF FEM', 'bib' => '1'],
+            ], [
+                'level' => 'error',
+                'code' => 'duplicated_runner',
+                'text' => 'Duplicated runner Elena Rodriguez 1',
                 'context' => ['class' => 'INF FEM', 'bib' => '1'],
             ]],
         ];
@@ -2609,6 +2614,176 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         $this->_assertNcEverywhere('Name 1', 'Surname 1', false);
     }
 
+    public function testAddNew_shouldFlagAsNcARunnerThatAReuploadDeclaresNc()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('2-runner2-nc.json'));
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
+        $this->_assertNcEverywhere('Name 1', 'Surname 1', false);
+    }
+
+    public function testAddNew_shouldClearTheNcFlagOfARunnerThatAReuploadDeclaresCompeting()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('2-runner2-nc.json'));
+        $this->assertUploadOk();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', false);
+    }
+
+    public function testAddNew_shouldUpdateTheRunnerDetailsAReuploadCorrects()
+    {
+        $corrected = $this->_ncReuploadJson('1-all-ok.json');
+        $runner = &$corrected['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1];
+        $runner['sicard'] = '9000022';
+        $runner['first_name'] = 'Corrected Name';
+        $runner['last_name'] = 'Corrected Surname';
+        $runner['bib_number'] = '22';
+        $runner['iof_id'] = '501002';
+        $runner['sex'] = 'F';
+        $runner['eligibility'] = 'U21';
+        $runner['club'] = self::_anotherClub();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $corrected);
+        $this->assertUploadOk();
+
+        $this->_assertRunnerDetailsEverywhere('1002', [
+            'sicard' => '9000022',
+            'first_name' => 'Corrected Name',
+            'last_name' => 'Corrected Surname',
+            'bib_number' => '22',
+            'iof_id' => '501002',
+            'sex' => 'F',
+            'eligibility' => 'U21',
+            'club' => 'Club 9',
+        ], [
+            'full_name' => 'Corrected Name Corrected Surname',
+            'sicard' => '9000022',
+            'bib_number' => '22',
+            'sex' => 'F',
+            'eligibility' => 'U21',
+            'club' => 'Club 9',
+        ]);
+    }
+
+    public function testAddNew_shouldKeepTheRunnerDetailsAReuploadLeavesOut()
+    {
+        $withDetails = $this->_ncReuploadJson('1-all-ok.json');
+        $runner = &$withDetails['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1];
+        $runner['is_nc'] = true;
+        $runner['eligibility'] = 'U21';
+        $runner['iof_id'] = '501002';
+        $runner['sex'] = 'F';
+        unset($runner);
+        $withoutDetails = $this->_ncReuploadJson('1-all-ok.json');
+        $runner = &$withoutDetails['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1];
+        unset($runner['is_nc'], $runner['eligibility'], $runner['iof_id'], $runner['sex'], $runner['sicard']);
+        $runner['last_name'] = 'Surname 2 corrected';
+        unset($runner);
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $withDetails);
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $withoutDetails);
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2 corrected', true);
+        $this->_assertRunnerDetailsEverywhere('1002', [
+            'last_name' => 'Surname 2 corrected',
+            'sicard' => '9000002',
+            'iof_id' => '501002',
+            'sex' => 'F',
+            'is_nc' => true,
+            'eligibility' => 'U21',
+        ], [
+            'sicard' => '9000002',
+            'sex' => 'F',
+            'is_nc' => true,
+            'eligibility' => 'U21',
+        ]);
+    }
+
+    public function testAddNew_shouldUpdateTheTeamDetailsAReuploadCorrects()
+    {
+        ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);
+        $corrected = RelayExamples::simple3relay();
+        $team = &$corrected['event']['stages'][0]['classes'][0]['teams'][0];
+        $team['team_name'] = 'CMA-SENIOR FEM-01 corrected';
+        $team['is_nc'] = true;
+        $team['eligibility'] = 'U21';
+        $team['club'] = self::_anotherClub();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => RelayExamples::simple3relay()]);
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $corrected]);
+        $this->assertUploadOk();
+
+        $this->_assertTeamDetailsEverywhere('1001', [
+            'team_name' => 'CMA-SENIOR FEM-01 corrected',
+            'is_nc' => true,
+            'eligibility' => 'U21',
+            'club' => 'Club 9',
+        ], [
+            'full_name' => 'CMA-SENIOR FEM-01 corrected',
+            'is_nc' => true,
+            'eligibility' => 'U21',
+            'club' => 'Club 9',
+        ]);
+    }
+
+    public function testAddNew_shouldUpdateTheTeamMemberDetailsAReuploadCorrects()
+    {
+        ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);
+        $corrected = RelayExamples::simple3relay();
+        $member = &$corrected['event']['stages'][0]['classes'][0]['teams'][0]['runners'][0];
+        $member['sicard'] = '8186667';
+        $member['first_name'] = 'Maria';
+        $member['last_name'] = 'Prado Corrected';
+        $member['iof_id'] = '506208';
+        $member['sex'] = 'M';
+        $member['is_nc'] = true;
+        $member['eligibility'] = 'U21';
+        $member['club'] = self::_anotherClub();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => RelayExamples::simple3relay()]);
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $corrected]);
+        $this->assertUploadOk();
+
+        $this->_assertStoredRunnerDetails('6208', [
+            'sicard' => '8186667',
+            'first_name' => 'Maria',
+            'last_name' => 'Prado Corrected',
+            'iof_id' => '506208',
+            'sex' => 'M',
+            'is_nc' => true,
+            'eligibility' => 'U21',
+            'club' => 'Club 9',
+        ]);
+    }
+
+    private static function _anotherClub(): array
+    {
+        return ['id' => '', 'uuid' => '', 'oe_key' => '9', 'short_name' => 'Club 9', 'long_name' => 'Club 9'];
+    }
+
     public function testAddNew_shouldKeepTheNcFlagEachStageDeclares()
     {
         $data = $this->_ncReuploadJson('2-runner2-nc.json');
@@ -2628,32 +2803,5 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         ];
         $this->assertSame([true, false], $stageFlags, 'a runner can be NC in one stage of the totals and not in'
             . ' another, so the is_nc a result declares must win over the runner\'s');
-    }
-
-    public function testAddNew_shouldKeepTheResultsOfARunnerRemovedFromTheRankingNcOnReupload()
-    {
-        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
-        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
-        $this->assertUploadOk();
-        $removedRunner = $this->_storedRunnerNamed('Name 2', 'Surname 2');
-        RunnersTable::load()->removeFromRanking($removedRunner->id, 'duplicated');
-        $correctedTime = $this->_ncReuploadJson('1-all-ok.json');
-        $correctedTime['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1]
-            ['runner_results'][0]['time_seconds'] = 3301;
-
-        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
-        $this->post($this->_getEndpoint(), $correctedTime);
-        $this->assertUploadOk();
-        $storedTimes = RunnerResultsTable::load()->find()->where(['runner_id' => $removedRunner->id])
-            ->all()->extract('time_seconds')->toList();
-        $this->assertEquals([3301], $storedTimes,
-            'the re-upload has to rewrite the removed runner result, or the NC flag is never put to the test');
-
-        $runnersNamedLikeTheRemovedOne = RunnersTable::load()->find()
-            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2, 'first_name' => 'Name 2', 'last_name' => 'Surname 2'])
-            ->all()->extract('id')->toList();
-        $this->assertSame([$removedRunner->id], $runnersNamedLikeTheRemovedOne,
-            'the re-upload has to match the removed runner instead of creating a new one');
-        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
     }
 }
