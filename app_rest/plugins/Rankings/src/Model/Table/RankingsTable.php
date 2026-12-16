@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Rankings\Model\Table;
 
+use App\Lib\Exception\RankingStageException;
 use App\Model\Table\AppTable;
 use Cake\Cache\Cache;
 use Cake\Datasource\EntityInterface;
@@ -132,6 +133,13 @@ class RankingsTable extends AppTable
             ->firstOrFail();
         Cache::write($cacheKey, $res);
         return $res;
+    }
+
+    public function assertIsNotARankingStage(string $stageId): void
+    {
+        if ($this->exists(['stage_id' => $stageId])) {
+            throw new RankingStageException();
+        }
     }
 
     public static function getCalculatorByStage(string $stageId)

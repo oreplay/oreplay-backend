@@ -89,7 +89,7 @@ class UploadsController extends ApiController
 
         $configChecker = $helper->validateConfigChecker();
         $stageId = $helper->getStageId();
-        UploadLogsTable::load()->assertResultsAreNotFinal($helper->getEventId(), $stageId);
+        $helper->assertTheStageTakesUploads();
 
         //$rawUrl = $this->_getHost() . '/api/v1/events/' . $helper->getEventId() . '/rawUploads';
         //FireAndForget::postJson($rawUrl, $helper->getData(), ['Authorization' => 'Bearer ' . $token]);

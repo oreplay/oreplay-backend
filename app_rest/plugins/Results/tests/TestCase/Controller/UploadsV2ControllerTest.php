@@ -56,6 +56,8 @@ use Results\Test\Fixture\TeamResultsFixture;
 use Results\Test\Fixture\TeamsFixture;
 use Results\Test\Fixture\TokensFixture;
 use Results\Test\Fixture\UsersEventsFixture;
+use Rankings\Model\Table\RankingsTable;
+use Rankings\Test\Fixture\RankingsFixture;
 use Results\Test\Fixture\RawUploadsFixture;
 use Results\Test\TestCase\Controller\UploadExamples\IntermediateExamples;
 use Results\Test\TestCase\Controller\UploadExamples\MixedExamples;
@@ -89,6 +91,7 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         UsersFixture::LOAD,
         UsersEventsFixture::LOAD,
         RawUploadsFixture::LOAD,
+        RankingsFixture::LOAD,
     ];
 
     protected function _getEndpointAddingToSwagger(): string
@@ -167,6 +170,21 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         $this->assertEquals('final_results', $jsonDecoded['meta']['messages'][0]['code']);
         $this->assertEquals(0, RunnerResultsTable::load()->find()
             ->where(['stage_id' => StagesFixture::STAGE_FEDO_2])->all()->count());
+    }
+
+    public function testAddNew_shouldRefuseToImportIntoARankingStage()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        RankingsTable::load()->updateAll(['event_id' => Event::FIRST_EVENT, 'stage_id' => StagesFixture::STAGE_FEDO_2],
+            ['stage_id' => StagesFixture::STAGE_RANKING]);
+
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => ResultExamples::resultSimpleFinishTime()]);
+
+        $jsonDecoded = $this->assertUploadRejected(409);
+        $this->assertEquals('ranking_stage', $jsonDecoded['meta']['messages'][0]['code']);
+        $this->assertEquals(0, RunnerResultsTable::load()->find()
+            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2])->all()->count(),
+            'a ranking is calculated from its source stages, so an upload must not write into it');
     }
 
     public function testAddNew_shouldReleaseTheLockSoTheNextUploadGoesThrough()

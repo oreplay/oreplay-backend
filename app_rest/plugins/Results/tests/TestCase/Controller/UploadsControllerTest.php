@@ -55,6 +55,8 @@ use Results\Test\Fixture\StageTypesFixture;
 use Results\Test\Fixture\TeamResultsFixture;
 use Results\Test\Fixture\TeamsFixture;
 use Results\Test\Fixture\TokensFixture;
+use Rankings\Model\Table\RankingsTable;
+use Rankings\Test\Fixture\RankingsFixture;
 use Results\Test\Fixture\RawUploadsFixture;
 use Results\Test\TestCase\Controller\UploadExamples\IntermediateExamples;
 use Results\Test\TestCase\Controller\UploadExamples\MixedExamples;
@@ -85,6 +87,7 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         TeamsFixture::LOAD,
         TeamResultsFixture::LOAD,
         RawUploadsFixture::LOAD,
+        RankingsFixture::LOAD,
     ];
 
     const PREFIX = ' *** PLEASE UPDATE THE DESKTOP CLIENT TO THE LAST VERSION!!!!!!!!!!!!!!!!!!!!!';
@@ -215,6 +218,21 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         $this->assertStringContainsString('The results of this stage are final', $jsonDecoded['meta']['human'][0]);
         $this->assertEquals(0, RunnerResultsTable::load()->find()
             ->where(['stage_id' => StagesFixture::STAGE_FEDO_2])->all()->count());
+    }
+
+    public function testAddNew_shouldRefuseToImportIntoARankingStage()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        RankingsTable::load()->updateAll(['event_id' => Event::FIRST_EVENT, 'stage_id' => StagesFixture::STAGE_FEDO_2],
+            ['stage_id' => StagesFixture::STAGE_RANKING]);
+
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => ResultExamples::resultSimpleFinishTime()]);
+
+        $jsonDecoded = $this->assertJsonResponseOK();
+        $this->assertStringContainsString('This stage holds a ranking', $jsonDecoded['meta']['human'][0]);
+        $this->assertEquals(0, RunnerResultsTable::load()->find()
+            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2])->all()->count(),
+            'a ranking is calculated from its source stages, so an upload must not write into it');
     }
 
     public function testAddNew_shouldReplayAnUploadOfItsOwnEvent()

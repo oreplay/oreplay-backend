@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Results\Lib;
 
 use Cake\Http\Exception\InternalErrorException;
+use Rankings\Model\Table\RankingsTable;
 use RestApi\Lib\Exception\DetailedException;
 use Results\Lib\Import\IntermediateStations;
 use Results\Lib\Import\RowsToInsert;
@@ -19,6 +20,7 @@ use Results\Model\Table\RunnersTable;
 use Results\Model\Table\StagesTable;
 use Results\Model\Table\TeamResultsTable;
 use Results\Model\Table\TeamsTable;
+use Results\Model\Table\UploadLogsTable;
 
 class UploadHelper
 {
@@ -258,6 +260,12 @@ class UploadHelper
         }
         $runner->removeAllExistingResults($results)->setSoftDeleted();
         return $runner;
+    }
+
+    public function assertTheStageTakesUploads(): void
+    {
+        UploadLogsTable::load()->assertResultsAreNotFinal($this->getEventId(), $this->getStageId());
+        RankingsTable::load()->assertIsNotARankingStage($this->getStageId());
     }
 
     public function getStageTypeId(): string

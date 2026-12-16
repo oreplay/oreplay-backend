@@ -80,7 +80,7 @@ class UploadsV2Controller extends ApiController
 
         // the log row describes the upload, so the payload has to be understood before it can be written
         $type = $helper->validateConfigChecker()->preCheckType();
-        UploadLogsTable::load()->assertResultsAreNotFinal($helper->getEventId(), $helper->getStageId());
+        $helper->assertTheStageTakesUploads();
         $lock = new StageUploadLock();
         if (!$lock->acquire($helper->getEventId(), $helper->getStageId())) {
             throw new ConflictException('An upload for this stage is still being processed');
