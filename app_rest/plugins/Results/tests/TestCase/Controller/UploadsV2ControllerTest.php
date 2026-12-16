@@ -2848,6 +2848,46 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         ]);
     }
 
+    public function testAddNew_shouldResetToTheirDefaultsTheTeamResultFieldsADownloadNoLongerSends()
+    {
+        ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);
+        $didNotFinish = RelayExamples::simple3relay();
+        $teamResults = &$didNotFinish['event']['stages'][0]['classes'][0]['teams'][0]['team_results'];
+        foreach ($teamResults as &$teamResult) {
+            $teamResult['status_code'] = StatusCode::DNF;
+            unset($teamResult['start_time'], $teamResult['time_seconds'], $teamResult['position'],
+                $teamResult['time_behind']);
+        }
+        unset($teamResult, $teamResults);
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => RelayExamples::simple3relay()]);
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $didNotFinish]);
+        $this->assertUploadOk();
+
+        $team = TeamsTable::load()->find()
+            ->where(['Teams.stage_id' => StagesFixture::STAGE_FEDO_2, 'Teams.bib_number' => '1001'])
+            ->firstOrFail();
+        $storedResults = TeamResultsTable::load()->find()
+            ->where(['team_id' => $team->id])
+            ->orderByAsc('leg_number')
+            ->all()->toList();
+        $storedLegs = array_map(fn(TeamResult $result) => $this->_fieldsOf($result->toArray(),
+            ['status_code', 'start_time', 'time_seconds', 'position', 'time_behind']), $storedResults);
+        $didNotFinishLeg = [
+            'status_code' => StatusCode::DNF,
+            'start_time' => null,
+            'time_seconds' => 0,
+            'position' => 0,
+            'time_behind' => 0,
+        ];
+        $legCount = count($didNotFinish['event']['stages'][0]['classes'][0]['teams'][0]['team_results']);
+        $this->assertSame(array_fill(0, $legCount, $didNotFinishLeg), $storedLegs,
+            'a download replaces every team result it carries, so what it leaves out must not survive');
+    }
+
     public function testAddNew_shouldUpdateTheTeamMemberDetailsAReuploadCorrects()
     {
         ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);

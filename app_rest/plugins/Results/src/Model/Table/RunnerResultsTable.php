@@ -5,7 +5,6 @@ declare(strict_types = 1);
 namespace Results\Model\Table;
 
 use App\Model\Table\AppTable;
-use Cake\Database\TypeFactory;
 use Cake\Datasource\EntityInterface;
 use Cake\Datasource\ResultSetInterface;
 use Cake\ORM\Behavior\TimestampBehavior;
@@ -15,6 +14,7 @@ use Results\Lib\UploadContext;
 use Results\Model\Entity\ResultType;
 use Results\Model\Entity\RunnerResult;
 use Results\Model\Entity\StageOrder;
+use Results\Model\Traits\ResetsWhatADownloadLeavesOut;
 use Results\Model\Traits\TimingTrait;
 
 /**
@@ -25,8 +25,7 @@ use Results\Model\Traits\TimingTrait;
 class RunnerResultsTable extends AppTable
 {
     use TimingTrait;
-
-    private ?array $_cachedResetValues = null;
+    use ResetsWhatADownloadLeavesOut;
 
     public function initialize(array $config): void
     {
@@ -218,30 +217,6 @@ class RunnerResultsTable extends AppTable
         /** @var RunnerResult $res */
         $res = parent::fillNewWithStage($data, $eventId, $stageId);
         return $res;
-    }
-
-    public function defaultWhatTheDownloadLeavesOut(RunnerResult $result): RunnerResult
-    {
-        foreach ($this->_valuesADownloadResetsTo() as $field => $columnDefault) {
-            if (!$result->has($field)) {
-                $result->set($field, $columnDefault);
-            }
-        }
-        return $result;
-    }
-
-    private function _valuesADownloadResetsTo(): array
-    {
-        if ($this->_cachedResetValues === null) {
-            $schema = $this->getSchema();
-            $driver = $this->getConnection()->getDriver();
-            $this->_cachedResetValues = [];
-            foreach (RunnerResult::FIELDS_A_DOWNLOAD_REPLACES as $field) {
-                $this->_cachedResetValues[$field] = TypeFactory::build($schema->getColumnType($field))
-                    ->toPHP($schema->getColumn($field)['default'] ?? null, $driver);
-            }
-        }
-        return $this->_cachedResetValues;
     }
 
     public function hasFinishTimes(string $eventId, string $stageId): bool

@@ -10,6 +10,7 @@ use Cake\Datasource\ResultSetInterface;
 use Cake\ORM\Behavior\TimestampBehavior;
 use Results\Lib\UploadContext;
 use Results\Model\Entity\TeamResult;
+use Results\Model\Traits\ResetsWhatADownloadLeavesOut;
 
 /**
  * @property ResultTypesTable $ResultTypes
@@ -18,6 +19,8 @@ use Results\Model\Entity\TeamResult;
  */
 class TeamResultsTable extends AppTable
 {
+    use ResetsWhatADownloadLeavesOut;
+
     public function initialize(array $config): void
     {
         $this->addBehavior(TimestampBehavior::class);

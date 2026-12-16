@@ -56,6 +56,9 @@ class TeamResultImporter
         $context = $this->_helper->getContext();
         $resultToSave = $this->_teamResults
             ->fillNewWithStage($resultData, $context->getEventId(), $context->getStageId());
+        if ($checker->isDownload()) {
+            $this->_teamResults->defaultWhatTheDownloadLeavesOut($resultToSave);
+        }
         $resultToSave->upload_type = $checker->preCheckType();
         $resultToSave->result_type = $this->_resultTypes
             ->getCachedWithDefault($checker, $resultData['result_type']['id'] ?? null);
