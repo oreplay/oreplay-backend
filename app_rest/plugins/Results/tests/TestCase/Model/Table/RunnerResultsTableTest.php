@@ -275,6 +275,25 @@ class RunnerResultsTableTest extends TestCase
         $this->assertEquals('2014-07-06T10:09:14+00:00', $db->start_time->toIso8601String());
     }
 
+    public function testDefaultWhatTheDownloadLeavesOut_holdsTheValuesAReadReturns()
+    {
+        $firstUpload = new RunnerResult([
+            'id' => '5a1d2f86-6c64-4d6e-9d8f-0b7c4e2a9f31',
+            'event_id' => Event::FIRST_EVENT,
+            'stage_id' => Stage::FIRST_STAGE,
+            'runner_id' => Runner::FIRST_RUNNER,
+            'result_type_id' => ResultType::STAGE,
+        ], ['guard' => false]);
+        $this->RunnerResults->saveOrFail($firstUpload);
+        $readBack = $this->RunnerResults->get($firstUpload->id)->extract(RunnerResult::FIELDS_A_DOWNLOAD_REPLACES);
+
+        $reset = $this->RunnerResults->defaultWhatTheDownloadLeavesOut(new RunnerResult())
+            ->extract(RunnerResult::FIELDS_A_DOWNLOAD_REPLACES);
+
+        $this->assertSame($readBack, $reset,
+            'a download that leaves a field out must store and push what a first upload reads back');
+    }
+
     public function testRunnerIdsByResultId_mapsEachKnownResultToItsRunner()
     {
         $resultIds = [RunnerResult::FIRST_RES, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'];

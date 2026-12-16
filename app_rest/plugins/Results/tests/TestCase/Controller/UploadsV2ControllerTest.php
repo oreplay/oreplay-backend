@@ -2716,6 +2716,32 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         ]);
     }
 
+    public function testAddNew_shouldResetToTheirDefaultsTheResultFieldsADownloadNoLongerSends()
+    {
+        $didNotStart = $this->_ncReuploadJson('1-all-ok.json');
+        $result = &$didNotStart['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1]
+            ['runner_results'][0];
+        $result['status_code'] = StatusCode::DNS;
+        unset($result['start_time'], $result['finish_time'], $result['time_seconds'], $result['position'],
+            $result['time_behind']);
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $didNotStart);
+        $this->assertUploadOk();
+
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 2', 'Surname 2'), [
+            'status_code' => StatusCode::DNS,
+            'start_time' => null,
+            'finish_time' => null,
+            'time_seconds' => 0,
+            'position' => 0,
+            'time_behind' => 0,
+        ]);
+    }
+
     public function testAddNew_shouldUpdateTheTeamDetailsAReuploadCorrects()
     {
         ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);

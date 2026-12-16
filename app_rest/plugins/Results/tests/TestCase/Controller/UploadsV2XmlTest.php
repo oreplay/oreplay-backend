@@ -704,4 +704,32 @@ class UploadsV2XmlTest extends ApiCommonErrorsTest
             'club' => 'Club 9',
         ]);
     }
+
+    public function testAddNew_shouldResetToTheirDefaultsTheResultFieldsADownloadNoLongerSends()
+    {
+        $didNotStart = str_replace([
+            '<StartTime>2026-11-01T10:02:00.000</StartTime>' . "\n",
+            '<FinishTime>2026-11-01T10:57:00.000</FinishTime>' . "\n",
+            '<Time>3300</Time>' . "\n",
+            '<Position>2</Position>' . "\n" . '<Status>OK</Status>',
+        ], [
+            '',
+            '',
+            '',
+            '<Status>DidNotStart</Status>',
+        ], file_get_contents($this->_asset('nc-reupload/1-all-ok.xml')));
+        $this->_postXml('nc-reupload/1-all-ok.xml');
+        $this->assertUploadOk();
+
+        $this->_postXmlBody($didNotStart);
+        $this->assertUploadOk();
+
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 2', 'Surname 2'), [
+            'status_code' => StatusCode::DNS,
+            'start_time' => null,
+            'finish_time' => null,
+            'time_seconds' => 0,
+            'position' => 0,
+        ]);
+    }
 }

@@ -66,6 +66,11 @@ class UploadConfigChecker
         return in_array($this->preCheckType(), [UploadTypes::TOTAL_POINTS, UploadTypes::TOTAL_TIMES]);
     }
 
+    public function isDownload(): bool
+    {
+        return in_array($this->preCheckType(), [UploadTypes::SPLITS, UploadTypes::FINISH_TIMES]);
+    }
+
     public function isIntermediates(): bool
     {
         return $this->preCheckType() === UploadTypes::INTERMEDIATES;

@@ -7,6 +7,7 @@ namespace Results\Test\TestCase\Controller;
 use App\Controller\ApiController;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Runner;
+use Results\Model\Entity\RunnerResult;
 use Results\Model\Entity\Team;
 use Results\Model\Table\ClubsTable;
 use Results\Model\Table\RunnerResultsTable;
@@ -138,5 +139,30 @@ trait ReuploadTrait
                 : ($participant[$field] ?? null);
         }
         return $details;
+    }
+
+    private function _assertStageEverywhere(Runner $runner, array $expected): void
+    {
+        $storedResults = RunnerResultsTable::load()->find()
+            ->where(['runner_id' => $runner->id])
+            ->all()->toList();
+        $storedStages = array_map(
+            fn(RunnerResult $result) => $this->_fieldsOf($result->toArray(), array_keys($expected)),
+            $storedResults
+        );
+        $this->assertSame([$expected], $storedStages, "runner_results of $runner->first_name");
+
+        $shownStage = $this->_fieldsOf($this->_stageShownByTheApi($runner), array_keys($expected));
+        $this->assertSame($expected, $shownStage, "stage of $runner->first_name in the public results");
+    }
+
+    private function _fieldsOf(array $row, array $fields): array
+    {
+        $picked = [];
+        foreach ($fields as $field) {
+            $value = $row[$field] ?? null;
+            $picked[$field] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d H:i:s') : $value;
+        }
+        return $picked;
     }
 }
