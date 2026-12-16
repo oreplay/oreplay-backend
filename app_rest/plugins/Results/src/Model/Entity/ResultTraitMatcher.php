@@ -39,9 +39,18 @@ trait ResultTraitMatcher
         return $this->upload_type === UploadTypes::SPLITS;
     }
 
-    public function setUploadTypeSplits(): void
+    public function isDownload(): bool
     {
-        $this->upload_type = UploadTypes::SPLITS;
+        return in_array($this->upload_type, [UploadTypes::SPLITS, UploadTypes::FINISH_TIMES], true);
+    }
+
+    public function addOnlyPunchesTo(TeamResult | RunnerResult $download): static
+    {
+        foreach (ParticipantResultsEntity::FIELDS_A_DOWNLOAD_REPLACES as $field) {
+            $this->unset($field);
+        }
+        $this->upload_type = $download->upload_type;
+        return $this;
     }
 
     public function setIDsToUpdate(TeamResult | RunnerResult $oldResult): static

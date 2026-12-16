@@ -2109,7 +2109,16 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         $this->_assert2ndUploadPartialSplitsFromDownload($position, $s1time, $s2time);
     }
 
-    public function testAddNew_shouldKeepTheFinishDataWhenRadiosArriveAfterTheFinishTimes()
+    public static function downloadTypes(): array
+    {
+        return [
+            'finish times' => [UploadTypes::FINISH_TIMES],
+            'splits' => [UploadTypes::SPLITS],
+        ];
+    }
+
+    #[DataProvider('downloadTypes')]
+    public function testAddNew_shouldKeepTheDownloadedResultAndAddThePunchesOfALaterRadio(string $downloadType)
     {
         Cache::clear();
         ClassesTable::load()->updateAll(['stage_id' => StagesFixture::STAGE_FEDO_2], ['id' => ClassEntity::ME]);
@@ -2117,34 +2126,51 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
             'position' => 1,
             'finish_time' => '2024-01-16T10:30:00+00:00',
             'time_seconds' => 3600,
-            'status_code' => StatusCode::OK,
+            'status_code' => StatusCode::MP,
         ];
+        $radios = IntermediateExamples::intermediateResults();
         $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
-        $this->post($this->_getEndpoint(), $this->_finishTimesUploadOfTheFirstRadioRunner($finishData));
+        $download = $this->_downloadWithoutPunchesOfTheFirstRadioRunner($downloadType, $finishData);
+        $this->post($this->_getEndpoint(), $download);
         $this->assertUploadOk();
 
         $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
-        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => IntermediateExamples::intermediateResults()]);
+        $this->post($this->_getEndpoint(), ['oreplay_data_transfer' => $radios]);
         $this->assertUploadOk();
 
         $this->assertEquals(
             $finishData,
             $this->_finishDataOfRunnerWithBib('1'),
-            'A radio upload only adds punches, so the finish data of the earlier finish-times upload must survive it'
+            'the download is the result of the runner, so a later radio upload must not change it'
         );
+        $radioPunches = $radios['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'][0]['splits'];
+        $this->assertCount(count($radioPunches), $this->_splitsOfRunnerWithBib('1'),
+            'a download without punches leaves the radio as the only source of them, so they must be stored');
     }
 
-    private function _finishTimesUploadOfTheFirstRadioRunner(array $finishData): array
+    private function _downloadWithoutPunchesOfTheFirstRadioRunner(string $downloadType, array $finishData): array
     {
         $data = IntermediateExamples::intermediateResults();
         $data['configuration'] = array_merge(
             $data['configuration'],
-            UploadConfigChecker::configurationFor(UploadTypes::FINISH_TIMES)
+            UploadConfigChecker::configurationFor($downloadType)
         );
         $firstRunnerResult = $data['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'][0];
-        $data['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'][0]
-            = array_merge($firstRunnerResult, $finishData);
+        unset($firstRunnerResult['splits']);
+        $data['event']['stages'][0]['classes'][0]['runners'][0]['runner_results'] = [
+            array_merge($firstRunnerResult, $finishData),
+        ];
         return ['oreplay_data_transfer' => $data];
+    }
+
+    private function _splitsOfRunnerWithBib(string $bibNumber): array
+    {
+        /** @var Runner $runner */
+        $runner = RunnersTable::load()->find()
+            ->where(['stage_id' => StagesFixture::STAGE_FEDO_2, 'bib_number' => $bibNumber])
+            ->contain(RunnerResultsTable::name() . '.' . SplitsTable::name())
+            ->firstOrFail();
+        return $runner->runner_results[0]->splits;
     }
 
     private function _finishDataOfRunnerWithBib(string $bibNumber): array

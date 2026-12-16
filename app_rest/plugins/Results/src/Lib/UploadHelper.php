@@ -240,13 +240,12 @@ class UploadHelper
             if ($existingResultAmount === 1) {
                 // if there is only one existing result, we reuse the ID to replace the db row
                 $resultToSave->setIDsToUpdate($existingResults[0]);
+                if ($resultToSave->isIntermediates() && $existingResults[0]->isDownload()) {
+                    $resultToSave->addOnlyPunchesTo($existingResults[0]);
+                }
             } else {
                 // if there is more than one result, we remove them all to avoid duplicates
                 $participant = $participant->removeAllExistingResults($existingResults);
-            }
-            $isRadiosAfterDownload = $resultToSave->isIntermediates() && $existingResults[0]->isSplits();
-            if ($isRadiosAfterDownload) {
-                $resultToSave->setUploadTypeSplits();
             }
         }
         return $participant;
