@@ -12,6 +12,7 @@ use App\Lib\Consts\CacheGrp;
 use Cake\Cache\Cache;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\Consts\UploadTypes;
 use Results\Lib\UploadConfigChecker;
@@ -2740,6 +2741,81 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
             'position' => 0,
             'time_behind' => 0,
         ]);
+    }
+
+    public function testAddNew_shouldLeaveNoPositionToARunnerAReuploadDeclaresNc()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('2-runner2-nc.json'));
+        $this->assertUploadOk();
+
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 2', 'Surname 2'),
+            ['status_code' => StatusCode::NC, 'position' => 0]);
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 3', 'Surname 3'), ['position' => 2]);
+    }
+
+    public function testAddNew_shouldStoreTheEmptyValuesAReuploadSends()
+    {
+        $withDetails = $this->_ncReuploadJson('1-all-ok.json');
+        $withDetails['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1]['eligibility'] = 'U21';
+        $emptied = $this->_ncReuploadJson('1-all-ok.json');
+        $runner = &$emptied['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1];
+        $runner['sicard'] = '';
+        $runner['eligibility'] = '';
+        unset($runner);
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $withDetails);
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $emptied);
+        $this->assertUploadOk();
+
+        $this->_assertRunnerDetailsEverywhere('1002',
+            ['sicard' => '', 'eligibility' => ''],
+            ['sicard' => '', 'eligibility' => '']);
+    }
+
+    public static function newcomerRowOrders(): array
+    {
+        return [
+            'newcomer listed before the runner who gave up the bib' => [1],
+            'newcomer listed after every other runner' => [3],
+        ];
+    }
+
+    #[DataProvider('newcomerRowOrders')]
+    public function testAddNew_shouldKeepEachRunnerWithItsOwnDataWhenAReuploadHandsABibToANewcomer(int $newcomerRow)
+    {
+        $reassigned = $this->_ncReuploadJson('1-all-ok.json');
+        $runners = &$reassigned['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'];
+        $newcomer = $runners[1];
+        $newcomer['db_id'] = '1004';
+        $newcomer['first_name'] = 'Name 4';
+        $newcomer['last_name'] = 'Surname 4';
+        $newcomer['sicard'] = '9000004';
+        $newcomer['runner_results'][0]['time_seconds'] = 4000;
+        $newcomer['runner_results'][0]['position'] = 4;
+        $runners[1]['bib_number'] = '4';
+        array_splice($runners, $newcomerRow, 0, [$newcomer]);
+        unset($runners);
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $reassigned);
+        $this->assertUploadOk();
+
+        $this->_assertStoredRunnerDetails('1002',
+            ['first_name' => 'Name 2', 'bib_number' => '4', 'sicard' => '9000002']);
+        $this->_assertStoredRunnerDetails('1004',
+            ['first_name' => 'Name 4', 'bib_number' => '2', 'sicard' => '9000004']);
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 2', 'Surname 2'), ['time_seconds' => 3300]);
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 4', 'Surname 4'), ['time_seconds' => 4000]);
     }
 
     public function testAddNew_shouldUpdateTheTeamDetailsAReuploadCorrects()

@@ -256,6 +256,32 @@ class RunnersTableTest extends TestCase
         $this->assertEquals($created->id, $matched->id);
     }
 
+    public function testDuplicateIfNotExists_shouldNotCorrectTheRunnerAlreadyCopiedFromAnotherStage()
+    {
+        $class = new ClassEntity();
+        $class->id = ClassEntity::ME;
+        $firstStage = ['bib_number' => '33', 'sicard' => '111', 'first_name' => 'Ann', 'last_name' => 'Copied'];
+        $copied = $this->Runners
+            ->createRunnerIfNotExists(Event::FIRST_EVENT, Stage::FIRST_STAGE, $firstStage, $class);
+        $copied->class_id = $class->id;
+        $this->Runners->saveOrFail($copied);
+        $this->Runners->emptyStoredList();
+        $inTheNextStage = new Runner([
+            'bib_number' => '33',
+            'sicard' => '999',
+            'first_name' => 'Ann',
+            'last_name' => 'Copied',
+            'is_nc' => true,
+        ]);
+
+        $matched = $this->Runners
+            ->duplicateIfNotExists(Event::FIRST_EVENT, Stage::FIRST_STAGE, $inTheNextStage, $class);
+
+        $this->assertSame([$copied->id, '111', false], [$matched->id, $matched->sicard, (bool)$matched->is_nc],
+            'a ranking copies each stage into its own stage, so the runner copied from an earlier stage must not'
+            . ' take the card and NC flag of the next one');
+    }
+
     private function _emptyClassWithTwoRunners(): ClassEntity
     {
         $class = new ClassEntity();

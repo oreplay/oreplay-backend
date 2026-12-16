@@ -66,6 +66,7 @@ use Results\Test\TestCase\Controller\UploadExamples\TotalsExamples;
 class UploadsControllerTest extends ApiCommonErrorsTest
 {
     use UploadResponseTrait;
+    use ReuploadTrait;
 
     protected array $fixtures = [
         EventsFixture::LOAD,
@@ -150,6 +151,22 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         ];
         $jsonDecoded['meta']['human'] = [];
         $this->assertEquals($expected, $jsonDecoded);
+    }
+
+    public function testAddNew_shouldUpdateTheNcFlagAndTheDetailsOfARunnerAReuploadCorrects()
+    {
+        $corrected = $this->_ncReuploadJson('2-runner2-nc.json');
+        $corrected['oreplay_data_transfer']['event']['stages'][0]['classes'][0]['runners'][1]['sicard'] = '9000022';
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $this->_ncReuploadJson('1-all-ok.json'));
+        $this->assertUploadOk();
+
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->post($this->_getEndpoint(), $corrected);
+        $this->assertUploadOk();
+
+        $this->_assertNcEverywhere('Name 2', 'Surname 2', true);
+        $this->_assertRunnerDetailsEverywhere('1002', ['sicard' => '9000022'], ['sicard' => '9000022']);
     }
 
     public function testAddNew_shouldRespondErrorWhenTheRawUploadIsNotFound()

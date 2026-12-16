@@ -666,6 +666,17 @@ class UploadsV2XmlTest extends ApiCommonErrorsTest
         $this->_assertNcEverywhere('Name 2', 'Surname 2', false);
     }
 
+    public function testAddNew_shouldLeaveNoPositionToARunnerAReuploadDeclaresNotCompeting()
+    {
+        $this->_postXml('nc-reupload/1-all-ok.xml');
+        $this->assertUploadOk();
+        $this->_postXml('nc-reupload/2-runner2-nc.xml');
+        $this->assertUploadOk();
+
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 2', 'Surname 2'), ['position' => 0]);
+        $this->_assertStageEverywhere($this->_storedRunnerNamed('Name 3', 'Surname 3'), ['position' => 2]);
+    }
+
     public function testAddNew_shouldUpdateTheRunnerDetailsAReuploadCorrects()
     {
         $corrected = str_replace([
