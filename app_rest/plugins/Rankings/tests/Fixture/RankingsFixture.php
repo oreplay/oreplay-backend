@@ -15,6 +15,8 @@ class RankingsFixture extends RestApiFixture
 {
     public const LOAD = 'plugin.Rankings.Rankings';
 
+    public string $table = 'rankings';
+
     public array $records = [
         [
             'id' => RankingsTable::FIRST_RANKING,
