@@ -124,8 +124,12 @@ class ResultsControllerTest extends ApiCommonErrorsTest
 
     private function _addTwoRunnersWithTheSameBibInClassFE(): void
     {
+        $fixtureRunner = RunnersTable::load()->find()
+            ->where(['id' => Runner::FIRST_RUNNER])
+            ->disableHydration()
+            ->firstOrFail();
         foreach ([self::DUPLICATED_RUNNER, self::DUPLICATED_RUNNER_TWIN] as $id) {
-            $record = (new RunnersFixture())->records[0];
+            $record = $fixtureRunner;
             $record['id'] = $id;
             $record['class_id'] = ClassEntity::FE;
             $record['bib_number'] = self::DUPLICATED_BIB;

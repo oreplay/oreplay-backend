@@ -70,6 +70,9 @@ class UploadsControllerTest extends ApiCommonErrorsTest
     use UploadResponseTrait;
     use ReuploadTrait;
 
+    private int $fixtureSplitsCount;
+    private int $fixtureControlsCount;
+
     protected array $fixtures = [
         EventsFixture::LOAD,
         StagesFixture::LOAD,
@@ -101,6 +104,8 @@ class UploadsControllerTest extends ApiCommonErrorsTest
     {
         $this->flushMemcached();
         parent::setUp();
+        $this->fixtureSplitsCount = SplitsTable::load()->find()->count();
+        $this->fixtureControlsCount = ControlsTable::load()->find()->count();
     }
 
     protected function _getEndpoint(): string
@@ -862,7 +867,7 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($expectedRunnerAmount, count($res), 'Runner count in db');
         $this->assertEquals($expectedRunnerAmount, count($decodedData[0]['runners']));
         $this->_assertRunnersWithFinishTimes($decodedData);
-        $expectedControlAmount = $this->controlsAmount() + 2;
+        $expectedControlAmount = $this->fixtureControlsCount + 2;
         $this->assertEquals($expectedControlAmount, ControlsTable::load()->find()->all()->count());
         $runnerResultAmount = 3;
         $this->assertEquals($runnerResultAmount, RunnerResultsTable::load()->find()->all()->count());
@@ -951,7 +956,7 @@ class UploadsControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($expectedRunnerAmount, count($res), 'Runner count in db');
         $this->assertEquals($expectedRunnerAmount, count($decodedData[0]['runners']));
         $this->_assertRunnersWithFinishTimes($decodedData, true, StatusCode::DNS);
-        $expectedControlAmount = $this->controlsAmount() + 2;
+        $expectedControlAmount = $this->fixtureControlsCount + 2;
         $this->assertEquals($expectedControlAmount, ControlsTable::load()->find()->all()->count());
         $runnerResultAmount = 3;
         $this->assertEquals($runnerResultAmount, RunnerResultsTable::load()->find()->all()->count());
@@ -1285,22 +1290,10 @@ class UploadsControllerTest extends ApiCommonErrorsTest
             'controls' => $controls,
         ];
         $db = [
-            'splits' => SplitsTable::load()->find()->all()->count() - $this->splitsAmount(),
-            'controls' => ControlsTable::load()->find()->all()->count() - $this->controlsAmount(),
+            'splits' => SplitsTable::load()->find()->all()->count() - $this->fixtureSplitsCount,
+            'controls' => ControlsTable::load()->find()->all()->count() - $this->fixtureControlsCount,
         ];
         $this->assertEquals($expected, $db, 'NewResultsTableAmounts');
-    }
-
-    private function splitsAmount(): int
-    {
-        $fixture = new SplitsFixture();
-        return count($fixture->records);
-    }
-
-    private function controlsAmount(): int
-    {
-        $fixture = new ControlsFixture();
-        return count($fixture->records);
     }
 
     public function testAddNew_shouldAddRelayResultsWithoutSamePersonRunningTwice()
