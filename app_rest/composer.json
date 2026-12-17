@@ -67,6 +67,9 @@
     },
     "prefer-stable": true,
     "config": {
+        "platform": {
+            "php": "8.3.6"
+        },
         "process-timeout": 0,
         "sort-packages": true,
         "allow-plugins": {

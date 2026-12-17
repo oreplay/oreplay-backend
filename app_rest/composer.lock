@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b18d21cda9ba431ef3c5c385b08a428e",
+    "content-hash": "13a4c33dc66942dedd7dab288994dca3",
     "packages": [
         {
             "name": "bshaffer/oauth2-server-php",
@@ -8858,5 +8858,8 @@
         "ext-json": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "platform-overrides": {
+        "php": "8.3.6"
+    },
+    "plugin-api-version": "2.9.0"
 }
