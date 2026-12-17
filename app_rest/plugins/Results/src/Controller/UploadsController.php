@@ -8,6 +8,7 @@ use App\Lib\Consts\CacheGrp;
 use App\Lib\Exception\FinalResultsException;
 use App\Lib\Exception\InvalidPayloadException;
 use App\Lib\Exception\InvalidTokenException;
+use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
@@ -268,7 +269,7 @@ class UploadsController extends ApiController
                 . " \n\n" . json_encode($this->return)
             );
             $this->return = $this->respondError($e->getMessage(), $e->getCode());
-        } catch (FinalResultsException $e) {
+        } catch (FinalResultsException|RankingStageException $e) {
             $this->log('Uploads refused: ' . $e->getMessage());
             $this->return = $this->respondError($e->getMessage(), $e->getCode());
         } catch (DetailedException $e) {

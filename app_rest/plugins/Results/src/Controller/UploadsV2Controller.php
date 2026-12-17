@@ -6,6 +6,7 @@ namespace Results\Controller;
 
 use App\Lib\Consts\CacheGrp;
 use App\Lib\Exception\FinalResultsException;
+use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
@@ -226,6 +227,9 @@ class UploadsV2Controller extends ApiController
         }
         if ($e instanceof FinalResultsException) {
             return 'payload not logged: stage ' . $this->_stageIdOfTheRequest($data) . ' has final results';
+        }
+        if ($e instanceof RankingStageException) {
+            return 'payload not logged: stage ' . $this->_stageIdOfTheRequest($data) . ' holds a ranking';
         }
         if (is_string($data)) {
             return 'XML body of ' . strlen($data) . ' bytes, starting: '
