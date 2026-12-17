@@ -46,7 +46,7 @@ class ResultsController extends ApiController
         $this->_assertOutputNeedsNoClassGrouping($filters);
         $toRet = $this->_getResults($eventId, $stageId, $filters);
         $results = $this->_parseOutput($toRet, $filters);
-        $this->return = $this->_withLastLogs($results, $eventId, $stageId);
+        $this->return = $this->_withLastDates($results, $eventId, $stageId);
     }
 
     private function _assertOutputNeedsNoClassGrouping(array $filters): void
@@ -57,7 +57,7 @@ class ResultsController extends ApiController
         }
     }
 
-    protected function _withLastLogs(array|RestRenderer $results, mixed $eventId, mixed $stageId): array|RestRenderer
+    protected function _withLastDates(array|RestRenderer $results, mixed $eventId, mixed $stageId): array|RestRenderer
     {
         if ($results instanceof RestRenderer) {
             return $results;

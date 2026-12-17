@@ -21,6 +21,6 @@ class ResultsByClassController extends ResultsController
             $toRet[$class->short_name] = $this->_getResults($eventId, $stageId, $filters);
         }
         $results = $this->_parseOutput($toRet, $filters);
-        $this->return = $this->_withLastLogs($results, $eventId, $stageId);
+        $this->return = $this->_withLastDates($results, $eventId, $stageId);
     }
 }

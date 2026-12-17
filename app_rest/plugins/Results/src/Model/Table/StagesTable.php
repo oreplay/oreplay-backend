@@ -59,26 +59,26 @@ class StagesTable extends AppTable
     public function getByEvent(string $stageId, string $eventId): Stage
     {
         /** @var Stage $res */
-        $res = $this->_withLastLogs($this->findByEvent($stageId, $eventId), $eventId)
+        $res = $this->_withLastDates($this->findByEvent($stageId, $eventId), $eventId)
             ->firstOrFail();
         return $res;
     }
 
-    public function getWithLastLogs(string $stageId, string $eventId): Stage
+    public function getWithLastDates(string $stageId, string $eventId): Stage
     {
         /** @var Stage $res */
-        $res = $this->_withLastLogs($this->find()->where([$this->aliasField('id') => $stageId]), $eventId)
+        $res = $this->_withLastDates($this->find()->where([$this->aliasField('id') => $stageId]), $eventId)
             ->firstOrFail();
         return $res;
     }
 
     public function findAllInEvent(string $eventId): Query
     {
-        return $this->_withLastLogs($this->find()->where(['event_id' => $eventId]), $eventId)
+        return $this->_withLastDates($this->find()->where(['event_id' => $eventId]), $eventId)
             ->orderByAsc($this->aliasField('created'));
     }
 
-    private function _withLastLogs(Query $query, string $eventId): Query
+    private function _withLastDates(Query $query, string $eventId): Query
     {
         return $query->contain(UploadLogsTable::name(), function (SelectQuery $logs) use ($eventId) {
             return UploadLogsTable::load()->keepOnlyNewestPerState($logs, $eventId);

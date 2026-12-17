@@ -124,7 +124,7 @@ class StagesController extends ApiController
                 $this->Stages->UploadLogs->deleteStateEnded($eventId, $id);
             }
         }
-        $this->return = $this->Stages->getWithLastLogs($saved->id, $eventId);
+        $this->return = $this->Stages->getWithLastDates($saved->id, $eventId);
     }
 
     private function _isStateEnd(array $data): bool
