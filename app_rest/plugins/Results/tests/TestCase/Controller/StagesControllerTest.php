@@ -34,14 +34,6 @@ use Results\Test\Fixture\UsersEventsFixture;
 
 class StagesControllerTest extends ApiCommonErrorsTest
 {
-    private const array NO_LAST_DATES = [
-        '_c' => 'LastDates',
-        'cleared' => null,
-        'start_list' => null,
-        'results' => null,
-        'final' => null,
-    ];
-
     private const string FINAL_RESULTS_MESSAGE =
         'The results of this stage are final, make them provisional before changing them';
 
@@ -77,14 +69,7 @@ class StagesControllerTest extends ApiCommonErrorsTest
                 'description' => 'First stage',
                 'start' => '2023-11-01T10:01:00.000+00:00',
                 'external_url' => null,
-                'last_logs' => [
-                    [
-                        '_c' => UploadLog::class,
-                        'state' => UploadLog::STATE_START,
-                        'created' => '2024-01-02T10:00:05.000+00:00',
-                    ]
-                ],
-                'last_dates' => ['start_list' => '2024-01-02T10:00:05.000+00:00'] + self::NO_LAST_DATES,
+                'last_dates' => ['start_list' => '2024-01-02T10:00:05.000+00:00'] + UploadLogsFixture::NO_LAST_DATES,
                 '_links' => [
                     '_c' => 'StageLinks',
                     'self' => [
@@ -107,8 +92,7 @@ class StagesControllerTest extends ApiCommonErrorsTest
                 'description' => 'Second stage',
                 'start' => '2023-11-01T10:02:00.000+00:00',
                 'external_url' => null,
-                'last_logs' => [],
-                'last_dates' => self::NO_LAST_DATES,
+                'last_dates' => UploadLogsFixture::NO_LAST_DATES,
                 '_links' => [
                     '_c' => 'StageLinks',
                     'self' => [
@@ -145,8 +129,7 @@ class StagesControllerTest extends ApiCommonErrorsTest
                 'id' => StageType::CLASSIC,
                 'description' => 'Foot-O, MTBO, Ski-O',
             ],
-            'last_logs' => [],
-            'last_dates' => self::NO_LAST_DATES,
+            'last_dates' => UploadLogsFixture::NO_LAST_DATES,
             '_links' => [
                 '_c' => 'StageLinks',
                 'self' => [

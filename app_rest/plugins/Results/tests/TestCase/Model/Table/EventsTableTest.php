@@ -66,7 +66,7 @@ class EventsTableTest extends TestCase
         $this->assertEquals('FEDO SICO', $res->federation->description);
         $stage = $res->stages[0];
         $this->assertEquals(Stage::FIRST_STAGE, $stage->id);
-        $this->assertEquals(UploadLog::STATE_START, $stage->_getLastLogs()[0]['state']);
+        $this->assertEquals(UploadLog::STATE_START, $stage->upload_logs[0]->state);
         $this->assertEquals('First stage', $stage->description);
         $this->assertEquals(StageType::CLASSIC, $stage->stage_type_id);
         $this->assertEquals(StageType::CLASSIC, $stage->stage_type->id);
@@ -96,7 +96,7 @@ class EventsTableTest extends TestCase
 
         $stage = $res->stages[0];
         $this->assertEquals(Stage::FIRST_STAGE, $stage->id);
-        $logs = $stage->_getLastLogs();
+        $logs = $stage->upload_logs;
         $this->assertCount(2, $logs);
         $this->assertEquals(UploadLog::STATE_START, $logs[0]->state);
         $this->assertEquals('2024-01-02 11:00:00', $logs[0]->created->format('Y-m-d H:i:s'));
@@ -104,8 +104,8 @@ class EventsTableTest extends TestCase
         $this->assertEquals('2024-01-02 13:00:00', $logs[1]->created->format('Y-m-d H:i:s'));
         // the newest of one stage must not leak into another
         $other = array_values(array_filter($res->stages, fn($s) => $s->id === StagesFixture::STAGE_FEDO_2))[0];
-        $this->assertCount(1, $other->_getLastLogs());
-        $this->assertEquals('2024-01-02 09:00:00', $other->_getLastLogs()[0]->created->format('Y-m-d H:i:s'));
+        $this->assertCount(1, $other->upload_logs);
+        $this->assertEquals('2024-01-02 09:00:00', $other->upload_logs[0]->created->format('Y-m-d H:i:s'));
     }
 
     public function testFindPaginatedEvents(): void

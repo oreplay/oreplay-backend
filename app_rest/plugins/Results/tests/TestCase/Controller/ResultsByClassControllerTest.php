@@ -32,7 +32,7 @@ class ResultsByClassControllerTest extends ApiCommonErrorsTest
             . Stage::FIRST_STAGE . '/resultsByClass/';
     }
 
-    public function testGetListReturnsEachClassWithTheStagesLastLogs()
+    public function testGetListReturnsEachClassWithTheStagesLastDates()
     {
         $this->skipNextRequestInSwagger();
         $this->get($this->_getEndpoint()
@@ -40,8 +40,7 @@ class ResultsByClassControllerTest extends ApiCommonErrorsTest
 
         $json = $this->assertJsonResponseOK();
         $this->assertArrayHasKey('ME', $json['data']);
-        $this->assertNotEmpty($json['last_logs'],
-            'the captured schema needs a real UploadLog here or last_logs generates as an untyped array');
+        $this->assertEquals('2024-01-02T10:00:05.000+00:00', $json['last_dates']['start_list']);
     }
 
     public function testGetList()

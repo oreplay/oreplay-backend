@@ -1809,19 +1809,6 @@
                     "$ref": "#/components/schemas/StageType"
                 }
             ],
-            "last_logs": [
-                {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/components/schemas/UploadLog"
-                    }
-                },
-                {
-                    "type": "object",
-                    "description": "Any object",
-                    "additionalProperties": true
-                }
-            ],
             "last_dates": [
                 {
                     "$ref": "#/components/schemas/LastDates"
@@ -1866,24 +1853,6 @@
             ]
         },
         "description": "Entity StageType"
-    },
-    "UploadLog": {
-        "type": "object",
-        "properties": {
-            "state": [
-                {
-                    "type": "number",
-                    "example": 1
-                }
-            ],
-            "created": [
-                {
-                    "type": "string",
-                    "example": "****-**-*****:**:**.***+**:**"
-                }
-            ]
-        },
-        "description": "Entity UploadLog"
     },
     "LastDates": {
         "type": "object",

@@ -59,10 +59,10 @@ class UploadLogsTable extends AppTable
             ->orderByAsc($this->aliasField('created'));
     }
 
-    public function getLastLogsInStage(string $eventId, string $stageId): array
+    public function getLastDatesInStage(string $eventId, string $stageId): array
     {
-        $logs = $this->keepOnlyNewestPerState($this->_inStage($eventId, $stageId), $eventId)->all();
-        return UploadLog::onePerState($logs);
+        $newestLogs = $this->keepOnlyNewestPerState($this->_inStage($eventId, $stageId), $eventId)->all();
+        return UploadLog::lastDates($newestLogs);
     }
 
     public function assertResultsAreNotFinal(string $eventId, string $stageId): void

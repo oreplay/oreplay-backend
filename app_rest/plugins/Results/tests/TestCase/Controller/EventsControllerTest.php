@@ -16,7 +16,6 @@ use Results\Model\Entity\Federation;
 use Results\Model\Entity\Organizer;
 use Results\Model\Entity\Stage;
 use Results\Model\Entity\StageType;
-use Results\Model\Entity\UploadLog;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\OrganizersTable;
 use Results\Test\Fixture\EventsFixture;
@@ -31,14 +30,6 @@ use Results\Test\Fixture\UsersEventsFixture;
 class EventsControllerTest extends ApiCommonErrorsTest
 {
     private const ANOTHER_ORGANIZER = '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
-
-    private const array NO_LAST_DATES = [
-        '_c' => 'LastDates',
-        'cleared' => null,
-        'start_list' => null,
-        'results' => null,
-        'final' => null,
-    ];
 
     protected array $fixtures = [
         FederationsFixture::LOAD,
@@ -257,9 +248,9 @@ class EventsControllerTest extends ApiCommonErrorsTest
     {
         $propertiesItsStageDeclares = [
             '_c', '_links', 'answers', 'base_date', 'base_time', 'classes', 'classes_controls', 'clubs',
-            'controls', 'courses', 'description', 'event', 'id', 'last_logs', 'order_number', 'runner_results',
-            'runners', 'server_offset', 'splits', 'stage_discipline', 'stage_type', 'start', 'team_results',
-            'teams', 'utc_value',
+            'controls', 'courses', 'description', 'event', 'id', 'order_number', 'runner_results', 'runners',
+            'server_offset', 'splits', 'stage_discipline', 'stage_type', 'start', 'team_results', 'teams',
+            'utc_value',
         ];
 
         $stages = $this->_stagesOfTheFirstEventAs('Java-http-client/17.0.2');
@@ -308,14 +299,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
                     'id' => '29d5050b-4769-4be5-ace4-7e5973f68e3c',
                     'description' => 'Foot-O, MTBO, Ski-O',
                 ],
-                'last_logs' => [
-                    [
-                        '_c' => UploadLog::class,
-                        'state' => UploadLog::STATE_START,
-                        'created' => '2024-01-02T10:00:05.000+00:00',
-                    ]
-                ],
-                'last_dates' => ['start_list' => '2024-01-02T10:00:05.000+00:00'] + self::NO_LAST_DATES,
+                'last_dates' => ['start_list' => '2024-01-02T10:00:05.000+00:00'] + UploadLogsFixture::NO_LAST_DATES,
                 '_links' => [
                     '_c' => 'StageLinks',
                     'self' => [
@@ -343,8 +327,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
                     'id' => '29d5050b-4769-4be5-ace4-7e5973f68e3c',
                     'description' => 'Foot-O, MTBO, Ski-O',
                 ],
-                'last_logs' => [],
-                'last_dates' => self::NO_LAST_DATES,
+                'last_dates' => UploadLogsFixture::NO_LAST_DATES,
                 '_links' => [
                     '_c' => 'StageLinks',
                     'self' => [
@@ -464,8 +447,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
                     'id' => 'a30b2db1-5649-491a-b5a8-ca53e4e58461',
                     'description' => 'Raid',
                 ],
-                'last_logs' => [],
-                'last_dates' => self::NO_LAST_DATES,
+                'last_dates' => UploadLogsFixture::NO_LAST_DATES,
                 '_links' => [
                     '_c' => 'StageLinks',
                     'self' => [

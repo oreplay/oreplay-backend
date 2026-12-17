@@ -2513,10 +2513,6 @@ components:
           nullable: true
         stage_type:
           $ref: '#/components/schemas/StageType'
-        last_logs:
-          type: array
-          items:
-            $ref: '#/components/schemas/UploadLog'
         last_dates:
           $ref: '#/components/schemas/LastDates'
         _links:
@@ -2525,7 +2521,6 @@ components:
       required:
         - id
         - description
-        - last_logs
         - last_dates
         - _links
     StageType:
@@ -2541,16 +2536,6 @@ components:
       required:
         - id
         - description
-    UploadLog:
-      type: object
-      properties:
-        state:
-          type: number
-          example: 1
-        created:
-          type: string
-          example: '****-**-*****:**:**.***+**:**'
-      description: Entity UploadLog
     LastDates:
       type: object
       properties:
@@ -3218,10 +3203,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Participant'
-        last_logs:
-          type: array
-          items:
-            $ref: '#/components/schemas/UploadLog'
         last_dates:
           $ref: '#/components/schemas/LastDates'
       description: Data wrapper for Participant

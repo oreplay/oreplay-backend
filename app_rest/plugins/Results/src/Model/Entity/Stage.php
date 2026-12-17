@@ -34,7 +34,6 @@ class Stage extends AppEntity
         'description',
         'event',
         'id',
-        'last_logs',
         'order_number',
         'runner_results',
         'runners',
@@ -58,7 +57,6 @@ class Stage extends AppEntity
     ];
 
     protected array $_virtual = [
-        'last_logs',
         'last_dates',
         '_links',
     ];
@@ -77,14 +75,6 @@ class Stage extends AppEntity
     {
         $this->setHidden(array_diff($this->getVisible(), self::PROPERTIES_THE_DESKTOP_CLIENT_DECLARES), true);
         return $this;
-    }
-
-    /**
-     * @return UploadLog[]
-     */
-    public function _getLastLogs(): array
-    {
-        return UploadLog::onePerState($this->upload_logs);
     }
 
     public function _getLastDates(): array

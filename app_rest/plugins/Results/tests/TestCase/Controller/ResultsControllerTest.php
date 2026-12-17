@@ -414,14 +414,11 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $bodyDecoded = $this->assertJsonResponseOK();
         // the freshness travels with the rows it describes, so a viewer cannot be shown a time these
         // results do not have, which two separate requests cannot guarantee
-        $this->assertEquals([[
-            '_c' => UploadLog::class,
-            'state' => UploadLog::STATE_START,
-            'created' => '2024-01-02T10:00:05.000+00:00',
-        ]], $bodyDecoded['last_logs']);
+        $onlyTheStartList = ['start_list' => '2024-01-02T10:00:05.000+00:00'] + UploadLogsFixture::NO_LAST_DATES;
+        $this->assertEquals($onlyTheStartList, $bodyDecoded['last_dates']);
     }
 
-    public function testLastLogsKeepsOnlyTheNewestOfEachState()
+    public function testLastDatesKeepOnlyTheNewestOfEachState()
     {
         $this->_addLogInFirstStage(UploadLog::STATE_START, '2024-01-02 11:00:00');
         $this->_addLogInFirstStage(2, '2024-01-02 12:00:00');
@@ -430,19 +427,10 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $this->skipNextRequestInSwagger();
         $this->get($this->_getEndpoint());
 
-        $bodyDecoded = $this->assertJsonResponseOK();
         $this->assertEquals([
-            [
-                '_c' => UploadLog::class,
-                'state' => UploadLog::STATE_START,
-                'created' => '2024-01-02T11:00:00.000+00:00',
-            ],
-            [
-                '_c' => UploadLog::class,
-                'state' => 2,
-                'created' => '2024-01-02T13:00:00.000+00:00',
-            ],
-        ], $bodyDecoded['last_logs']);
+            'start_list' => '2024-01-02T11:00:00.000+00:00',
+            'results' => '2024-01-02T13:00:00.000+00:00',
+        ] + UploadLogsFixture::NO_LAST_DATES, $this->assertJsonResponseOK()['last_dates']);
     }
 
     public function testLastDatesSayWhenEachStateLastHappened()
@@ -454,12 +442,10 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $this->get($this->_getEndpoint());
 
         $this->assertEquals([
-            '_c' => 'LastDates',
-            'cleared' => null,
             'start_list' => '2024-01-02T10:00:05.000+00:00',
             'results' => '2024-01-02T12:00:00.000+00:00',
             'final' => '2024-01-02T13:00:00.000+00:00',
-        ], $this->assertJsonResponseOK()['last_dates']);
+        ] + UploadLogsFixture::NO_LAST_DATES, $this->assertJsonResponseOK()['last_dates']);
     }
 
     public function testASoftDeletedLogIsNotReported()
@@ -472,7 +458,7 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $this->skipNextRequestInSwagger();
         $this->get($this->_getEndpoint());
 
-        $this->assertEquals([], $this->assertJsonResponseOK()['last_logs']);
+        $this->assertEquals(UploadLogsFixture::NO_LAST_DATES, $this->assertJsonResponseOK()['last_dates']);
     }
 
     public function testADeletedNewerLogDoesNotHideTheSurvivingOne()
@@ -485,40 +471,8 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $this->skipNextRequestInSwagger();
         $this->get($this->_getEndpoint());
 
-        $this->assertEquals([[
-            '_c' => UploadLog::class,
-            'state' => UploadLog::STATE_START,
-            'created' => '2024-01-02T10:00:05.000+00:00',
-        ]], $this->assertJsonResponseOK()['last_logs']);
-    }
-
-    public function testTwoLogsOfTheSameSecondCountOnce()
-    {
-        // created has no sub-second precision, so two uploads of one state can tie and both match the
-        // newest; the query cannot break the tie, UploadLog::onePerState() is what collapses it
-        $this->_addLogInFirstStage(UploadLog::STATE_START, '2024-01-02 11:00:00');
-        $this->_addLogInFirstStage(UploadLog::STATE_START, '2024-01-02 11:00:00');
-
-        $this->skipNextRequestInSwagger();
-        $this->get($this->_getEndpoint());
-
-        $logs = $this->assertJsonResponseOK()['last_logs'];
-        $this->assertCount(1, $logs);
-        $this->assertEquals('2024-01-02T11:00:00.000+00:00', $logs[0]['created']);
-    }
-
-    public function testLogsComeOldestFirstWhateverTheirState()
-    {
-        // the order the event endpoint has always used, kept so a client reading last_logs from either
-        // endpoint sees the same sequence
-        $this->_addLogInFirstStage(2, '2024-01-02 09:00:00');
-        $this->_addLogInFirstStage(UploadLog::STATE_START, '2024-01-02 12:00:00');
-
-        $this->skipNextRequestInSwagger();
-        $this->get($this->_getEndpoint());
-
-        $logs = $this->assertJsonResponseOK()['last_logs'];
-        $this->assertEquals([2, UploadLog::STATE_START], array_column($logs, 'state'));
+        $onlyTheStartList = ['start_list' => '2024-01-02T10:00:05.000+00:00'] + UploadLogsFixture::NO_LAST_DATES;
+        $this->assertEquals($onlyTheStartList, $this->assertJsonResponseOK()['last_dates']);
     }
 
     public function testACsvDownloadIsNotWrappedInAnEnvelope()
@@ -527,7 +481,7 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $this->get($this->_getEndpoint() . '?output=ReadablePointsCsv');
 
         $body = $this->_getBodyAsString();
-        $this->assertStringNotContainsString('last_logs', $body);
+        $this->assertStringNotContainsString('last_dates', $body);
         $this->assertStringNotContainsString('"data"', $body);
     }
 }

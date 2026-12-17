@@ -48,24 +48,11 @@ class UploadLog extends AppEntity
 
     /**
      * @param iterable<UploadLog>|null $logs
-     * @return UploadLog[]
-     */
-    public static function onePerState(?iterable $logs): array
-    {
-        $byState = [];
-        foreach ($logs ?? [] as $log) {
-            $byState[$log->state] = $log;
-        }
-        return array_values($byState);
-    }
-
-    /**
-     * @param iterable<UploadLog>|null $logs
      */
     public static function lastDates(?iterable $logs): array
     {
         $dates = array_fill_keys(self::LAST_DATE_OF_STATE, null);
-        foreach (self::onePerState($logs) as $log) {
+        foreach ($logs ?? [] as $log) {
             $dates[self::LAST_DATE_OF_STATE[$log->state]] = $log->created;
         }
         return self::toChild('LastDates', $dates);

@@ -17,6 +17,14 @@ class UploadLogsFixture extends RestApiFixture
 
     public const FIRST = 'f3414e0b-e605-494d-89f0-85d0bfbab2a0';
 
+    public const array NO_LAST_DATES = [
+        '_c' => 'LastDates',
+        'cleared' => null,
+        'start_list' => null,
+        'results' => null,
+        'final' => null,
+    ];
+
     public array $records = [
         [
             'id' => UploadLogsFixture::FIRST,
