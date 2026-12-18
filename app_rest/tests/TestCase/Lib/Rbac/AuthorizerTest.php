@@ -150,6 +150,35 @@ class AuthorizerTest extends TestCase
         $this->assertFalse($this->authorizer->isSuperadmin(UsersFixture::USER_NON_ADMIN_ID));
     }
 
+    public function testPermissionsOutsideResourcesOfSuperadmin(): void
+    {
+        $permissions = $this->authorizer->permissionsOutsideResources(UsersFixture::USER_ADMIN_ID);
+
+        $this->assertSame(['*:f'], $permissions);
+    }
+
+    public function testPermissionsOutsideResourcesLeaveOutRolesHeldOnlyInAnEvent(): void
+    {
+        $permissions = $this->authorizer->permissionsOutsideResources(UsersFixture::USER_NON_ADMIN_ID);
+
+        $this->assertSame([], $permissions);
+    }
+
+    public function testPermissionsOutsideResourcesMergeTheRolesOnEveryDomainAndOnCollections(): void
+    {
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::collection(),
+            false
+        );
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
+
+        $permissions = $this->authorizer->permissionsOutsideResources(UsersFixture::USER_NON_ADMIN_ID);
+
+        $this->assertEqualsCanonicalizing(['events:f', '*:f'], $permissions);
+    }
+
     public function testUserWithoutAssignmentsIsDenied(): void
     {
         $canRead = $this->authorizer->can('nobody', EventDomain::of(Event::FIRST_EVENT), 'events', Action::READ);

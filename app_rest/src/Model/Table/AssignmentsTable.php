@@ -74,6 +74,22 @@ class AssignmentsTable extends AppTable
     }
 
     /**
+     * @return string[]
+     */
+    public function findRolesOutsideResources(string $userId): array
+    {
+        return $this->_heldBy($userId)
+            ->select(['role'])
+            ->distinct(['role'])
+            ->where([
+                'OR' => ['domain_type' => Domain::GLOBAL, 'domain_id' => Domain::COLLECTION_ID],
+            ])
+            ->all()
+            ->extract('role')
+            ->toList();
+    }
+
+    /**
      * @param string[] $roles
      */
     public function findDomainIds(string $userId, string $domainType, array $roles): SelectQuery

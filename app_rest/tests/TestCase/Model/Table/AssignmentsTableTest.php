@@ -13,6 +13,7 @@ use App\Test\Fixture\UsersFixture;
 use Cake\TestSuite\TestCase;
 use InvalidArgumentException;
 use Rankings\Lib\Rbac\RankingDomain;
+use Rankings\Lib\Rbac\RankingsRole;
 use Results\Lib\Rbac\EventDomain;
 use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
@@ -206,6 +207,19 @@ class AssignmentsTableTest extends TestCase
             Domain::global(),
             false
         );
+    }
+
+    public function testFindRolesOutsideResourcesLeavesOutRolesHeldOnlyOnAResource(): void
+    {
+        $userId = UsersFixture::USER_NON_ADMIN_ID;
+        $this->Assignments->assign($userId, CoreRole::SUPERADMIN, Domain::global(), true);
+        $rankings = RankingDomain::collection();
+        $this->Assignments->assign($userId, RankingsRole::RANKING_COORDINATOR, $rankings, false);
+        $this->Assignments->assign($userId, ResultsRole::EVENT_MANAGER, EventDomain::of(Event::SECOND_EVENT), false);
+
+        $roles = $this->Assignments->findRolesOutsideResources($userId);
+
+        $this->assertEqualsCanonicalizing([CoreRole::SUPERADMIN, RankingsRole::RANKING_COORDINATOR], $roles);
     }
 
     public function testFindDomainIdsLeavesOutTheCollection(): void

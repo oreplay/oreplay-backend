@@ -52,6 +52,21 @@ class Authorizer
     /**
      * @return string[]
      */
+    public function permissionsOutsideResources(string $userId): array
+    {
+        $enforcer = $this->_enforcer();
+        $permissions = [];
+        foreach ($this->_assignments()->findRolesOutsideResources($userId) as $role) {
+            foreach ($enforcer->getPermissionsForUser($role) as [, $object, $action]) {
+                $permissions[$object . ':' . $action] = true;
+            }
+        }
+        return array_keys($permissions);
+    }
+
+    /**
+     * @return string[]
+     */
     public function rolesGranting(string $object, string $action): array
     {
         $enforcer = $this->_enforcer();

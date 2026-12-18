@@ -38,6 +38,7 @@ class MeController extends ApiController
         /** @var User $user */
         $user = $this->Users->get($userID);
         $this->return = $user;
+        $this->return['permissions'] = $this->authorizer()->permissionsOutsideResources((string)$userID);
         if ($this->tokenFromCookie) {
             $this->return['token'] = [
                 'access_token' => $this->tokenFromCookie,
