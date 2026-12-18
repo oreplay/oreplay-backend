@@ -26,6 +26,9 @@ use Results\Model\Entity\Event;
  */
 class EventsTable extends AppTable
 {
+    public const string AUTHORIZATION_OBJECT = 'events';
+    public const string AUTHORIZATION_DOMAIN = 'event';
+
     public function initialize(array $config): void
     {
         $this->addBehavior(TimestampBehavior::class);

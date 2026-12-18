@@ -38,6 +38,8 @@ use Results\Lib\UploadConfigChecker;
  */
 class RankingsTable extends AppTable
 {
+    public const string AUTHORIZATION_OBJECT = 'rankings';
+    public const string AUTHORIZATION_DOMAIN = 'ranking';
     public const FIRST_RANKING = 'regional100pts';
     private const CLASS_NAMES_COLUMN_LENGTH = 510;
 

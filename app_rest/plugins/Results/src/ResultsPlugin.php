@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results;
 
+use App\Lib\Rbac\RbacRegistry;
 use App\Lib\Rbac\ScopeRegistry;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Routing\RouteBuilder;
@@ -16,6 +17,7 @@ class ResultsPlugin extends RestPlugin
     {
         parent::bootstrap($app);
         ScopeRegistry::instance()->add(new ResultsScopeContributor());
+        RbacRegistry::instance()->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
     }
 
     protected function routeConnectors(RouteBuilder $builder): void
