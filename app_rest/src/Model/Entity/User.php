@@ -64,11 +64,6 @@ class User extends RestApiEntity
         }
     }
 
-    public function isManager(): bool
-    {
-        return (bool)$this->is_admin;
-    }
-
     public function setErrorDuplicatedEmail(): void
     {
         $this->setError('email', ['duplicate' => __('email already registered')]);

@@ -5,11 +5,9 @@ declare(strict_types = 1);
 namespace Results;
 
 use App\Lib\Rbac\RbacRegistry;
-use App\Lib\Rbac\ScopeRegistry;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Routing\RouteBuilder;
 use RestApi\Lib\RestPlugin;
-use Results\Lib\Rbac\ResultsScopeContributor;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\OrganizersTable;
 use Results\Model\Table\RunnersTable;
@@ -19,7 +17,6 @@ class ResultsPlugin extends RestPlugin
     public function bootstrap(PluginApplicationInterface $app): void
     {
         parent::bootstrap($app);
-        ScopeRegistry::instance()->add(new ResultsScopeContributor());
         $registry = RbacRegistry::instance();
         $registry->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
         $registry->addObject(EventsTable::AUTHORIZATION_OBJECT, EventsTable::AUTHORIZATION_DOMAIN);
