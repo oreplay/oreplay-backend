@@ -36,7 +36,7 @@ class ValidateTokensControllerTest extends ApiCommonErrorsTest
         $this->assertArrayNotHasKey('password', $return);
         $userDb = UsersTable::load()->get($return['id']);
         $this->assertEquals(EmailBase::SKIP_SEND_EMAIL_ADDRESS, $userDb['email']);
-        $this->assertFalse((new Authorizer())->isSuperadmin($return['id']));
+        $this->assertSame([], (new Authorizer())->permissionsOutsideResources($return['id']));
         $this->assertFalse($userDb->is_super);
         $this->assertStringStartsWith('$2y$10$QPW5', $userDb->password);
     }

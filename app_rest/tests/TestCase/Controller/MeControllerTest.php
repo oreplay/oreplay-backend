@@ -49,7 +49,6 @@ class MeControllerTest extends ApiCommonErrorsTest
                 'email' => 'admin@example.com',
                 'first_name' => 'My Name',
                 'last_name' => 'My Surname',
-                'scope' => '*',
                 'permissions' => ['*:f'],
                 'created' => '2021-01-18T10:39:23.000+00:00',
                 'modified' => '2021-01-18T10:41:31.000+00:00',
@@ -66,14 +65,13 @@ class MeControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($expectedHeaders, $headers);
     }
 
-    public function testGetList_nonAdmin_hasEmptyScopeAndNoPermissions()
+    public function testGetList_nonAdmin_hasNoPermissions()
     {
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
         $this->skipNextRequestInSwagger();
         $this->get(ApiController::ROUTE_PREFIX . '/me');
 
         $bodyDecoded = $this->assertJsonResponseOK();
-        $this->assertSame('', $bodyDecoded['data']['scope']);
         $this->assertSame([], $bodyDecoded['data']['permissions']);
     }
 

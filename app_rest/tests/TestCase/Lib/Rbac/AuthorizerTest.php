@@ -132,7 +132,14 @@ class AuthorizerTest extends TestCase
         UsersTable::load()->updateAll(['deleted' => DateTime::now()], ['id' => UsersFixture::USER_ADMIN_ID]);
         $authorizer = new Authorizer([self::CORE_POLICY, self::RESULTS_POLICY]);
 
-        $this->assertFalse($authorizer->isSuperadmin(UsersFixture::USER_ADMIN_ID));
+        $canEdit = $authorizer->can(
+            UsersFixture::USER_ADMIN_ID,
+            EventDomain::of(Event::SECOND_EVENT),
+            EventsTable::AUTHORIZATION_OBJECT,
+            Action::EDIT
+        );
+
+        $this->assertFalse($canEdit);
         $this->assertSame([], $authorizer->permissionsOutsideResources(UsersFixture::USER_ADMIN_ID));
     }
 
@@ -146,8 +153,8 @@ class AuthorizerTest extends TestCase
         );
 
         $this->assertTrue($canManageRankings);
-        $this->assertTrue($this->authorizer->isSuperadmin(UsersFixture::USER_ADMIN_ID));
-        $this->assertFalse($this->authorizer->isSuperadmin(UsersFixture::USER_NON_ADMIN_ID));
+        $this->assertTrue($this->_canDoAnything(UsersFixture::USER_ADMIN_ID));
+        $this->assertFalse($this->_canDoAnything(UsersFixture::USER_NON_ADMIN_ID));
     }
 
     public function testPermissionsOutsideResourcesOfSuperadmin(): void
@@ -184,12 +191,12 @@ class AuthorizerTest extends TestCase
         $canRead = $this->authorizer->can('nobody', EventDomain::of(Event::FIRST_EVENT), 'events', Action::READ);
 
         $this->assertFalse($canRead);
-        $this->assertFalse($this->authorizer->isSuperadmin('nobody'));
+        $this->assertFalse($this->_canDoAnything('nobody'));
     }
 
     public function testUserIdNamedLikeARoleDoesNotHoldThatRole(): void
     {
-        $this->assertFalse($this->authorizer->isSuperadmin(CoreRole::SUPERADMIN));
+        $this->assertFalse($this->_canDoAnything(CoreRole::SUPERADMIN));
     }
 
     public function testAuthorizeThrowsForbiddenWhenDenied(): void
@@ -346,6 +353,11 @@ class AuthorizerTest extends TestCase
     /**
      * @return string[]
      */
+    private function _canDoAnything(string $userId): bool
+    {
+        return $this->authorizer->can($userId, Domain::global(), Authorizer::ANY_OBJECT, Action::FULL);
+    }
+
     private function _assignedIdsOf(DomainReach $reach): array
     {
         return $reach->assignedIds->all()->extract('domain_id')->toList();
