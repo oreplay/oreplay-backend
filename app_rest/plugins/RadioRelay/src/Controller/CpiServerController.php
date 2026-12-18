@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace RadioRelay\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Access\ChecksAccessItself;
 use Cake\Http\Exception\BadRequestException;
 use RadioRelay\Lib\Cpi\CheckMinimumEventUser;
 use RadioRelay\Lib\Cpi\PayloadParser;
@@ -23,6 +24,7 @@ class CpiServerController extends ApiController
         return true;
     }
 
+    #[ChecksAccessItself('CheckMinimumEventUser checks the event token inside the payload')]
     protected function addNew($data)
     {
         $this->log('CpiServerController: [21] ' . json_encode($data));
