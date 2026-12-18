@@ -15,6 +15,7 @@ use Cake\TestSuite\TestCase;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RestOauth\Controller\OauthTokenController;
 
 class AccessGuardTest extends TestCase
 {
@@ -171,11 +172,10 @@ class AccessGuardTest extends TestCase
         $this->assertSame([self::USER . ' race:7 races:f'], $this->authorizer->asked);
     }
 
-    public function testUndeclaredActionIsLeftToTheAction(): void
+    public function testUndeclaredActionIsRefused(): void
     {
+        $this->expectException(LogicException::class);
         $this->_enforce(UndeclaredController::class, 'getList', 'GET', null);
-
-        $this->assertSame([], $this->authorizer->asked);
     }
 
     public function testActionWithTwoRulesIsRefused(): void
@@ -187,6 +187,13 @@ class AccessGuardTest extends TestCase
     public function testActionTheControllerDoesNotImplementIsLeftToTheFramework(): void
     {
         $this->_enforce(UndeclaredController::class, 'delete', 'DELETE', '7');
+
+        $this->assertSame([], $this->authorizer->asked);
+    }
+
+    public function testLibraryControllersKeepTheirOwnChecks(): void
+    {
+        $this->_enforce(OauthTokenController::class, 'addNew', 'POST', null);
 
         $this->assertSame([], $this->authorizer->asked);
     }

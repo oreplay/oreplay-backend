@@ -26,6 +26,8 @@ final class AccessGuard
         'DELETE' => RestApiController::DESTROY,
     ];
 
+    private const array LIBRARY_NAMESPACES_CHECKING_THEIR_OWN_ACCESS = ['RestOauth\\'];
+
     public static function handlerFor(string $httpMethod, ?string $id): ?string
     {
         $handlers = ($id === null || $id === '') ? self::HANDLER_WITHOUT_ID : self::HANDLER_WITH_ID;
@@ -47,6 +49,10 @@ final class AccessGuard
         $rule = self::ruleOf($controllerClass, $handler);
         if ($rule) {
             $rule->enforce($request, $authorizer);
+            return;
+        }
+        if (!self::isExempt($controllerClass)) {
+            throw new LogicException("$controllerClass::$handler declares no access rule");
         }
     }
 
@@ -72,6 +78,19 @@ final class AccessGuard
         $handlers = array_unique([...array_values(self::HANDLER_WITHOUT_ID), ...array_values(self::HANDLER_WITH_ID)]);
         $isImplemented = fn (string $handler) => self::_isImplemented($controllerClass, $handler);
         return array_values(array_filter($handlers, $isImplemented));
+    }
+
+    /**
+     * @param class-string<RestApiController> $controllerClass
+     */
+    public static function isExempt(string $controllerClass): bool
+    {
+        foreach (self::LIBRARY_NAMESPACES_CHECKING_THEIR_OWN_ACCESS as $namespace) {
+            if (str_starts_with($controllerClass, $namespace)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function _isImplemented(string $controllerClass, string $handler): bool
