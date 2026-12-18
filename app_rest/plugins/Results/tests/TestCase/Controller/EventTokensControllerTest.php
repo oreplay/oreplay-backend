@@ -16,7 +16,6 @@ use Results\Model\Entity\Event;
 use Results\Model\Entity\Token;
 use Results\Model\Table\TokensTable;
 use Results\Test\Fixture\EventsFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 use Results\Test\Fixture\TokensFixture;
 use Results\Test\Fixture\FederationsFixture;
 use Results\Test\Fixture\StagesFixture;
@@ -31,7 +30,6 @@ class EventTokensControllerTest extends ApiCommonErrorsTest
         TokensFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
-        UsersEventsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string

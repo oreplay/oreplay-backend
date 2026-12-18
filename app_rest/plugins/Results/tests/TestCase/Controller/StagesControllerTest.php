@@ -34,7 +34,6 @@ use Results\Test\Fixture\RunnersFixture;
 use Results\Test\Fixture\StagesFixture;
 use Results\Test\Fixture\StageTypesFixture;
 use Results\Test\Fixture\UploadLogsFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 
 class StagesControllerTest extends ApiCommonErrorsTest
 {
@@ -43,7 +42,6 @@ class StagesControllerTest extends ApiCommonErrorsTest
 
     protected array $fixtures = [
         FederationsFixture::LOAD,
-        UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
         EventsFixture::LOAD,

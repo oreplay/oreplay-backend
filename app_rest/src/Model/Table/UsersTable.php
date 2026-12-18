@@ -57,7 +57,6 @@ class UsersTable extends AppTable
         if (!$usr) {
             $usr = $this->newEmptyEntity();
             $usr = $this->patchEntity($usr, $data);
-            $usr->is_admin = false;
             $usr->is_super = false;
         }
         return $usr;
@@ -112,7 +111,6 @@ class UsersTable extends AppTable
         if ($pass) {
             $user->password = $pass;
         }
-        $user->is_admin = false;
         $user->is_super = false;
         $saved = $this->saveOrFail($user);
         /** @var User $ret */

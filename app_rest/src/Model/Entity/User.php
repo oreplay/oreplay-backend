@@ -15,7 +15,6 @@ use function Cake\I18n\__;
  * @property string email
  * @property mixed group_id
  * @property mixed $password
- * @property mixed $is_admin
  */
 class User extends RestApiEntity
 {
@@ -37,7 +36,6 @@ class User extends RestApiEntity
     ];
 
     protected array $_hidden = [
-        'is_admin',
         'is_super',
         'deleted',
         'password',

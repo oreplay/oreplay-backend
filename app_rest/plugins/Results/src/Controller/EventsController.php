@@ -91,7 +91,6 @@ class EventsController extends ApiController
         if ($event->getErrors()) {
             throw new ValidationException($event, 400);
         }
-        $event->users = [$this->Events->Users->get($userId)];
         $this->return = $this->Events->getConnection()->transactional(function () use ($event, $userId) {
             $saved = $this->Events->saveOrFail($event, ['associated' => true]);
             AssignmentsTable::load()->assign($userId, ResultsRole::EVENT_MANAGER, EventDomain::of($saved->id), false);

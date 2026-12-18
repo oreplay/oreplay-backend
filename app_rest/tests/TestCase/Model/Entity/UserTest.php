@@ -30,16 +30,16 @@ class UserTest extends TestCase
     {
         AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
 
-        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID, 'is_admin' => false]);
+        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID]);
 
         $this->assertSame('*', $user->scope);
     }
 
-    public function testScope_isAdminWithoutSuperadminAssignment_isEmpty(): void
+    public function testScope_withoutSuperadminAssignment_isEmpty(): void
     {
-        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID, 'is_admin' => true]);
+        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID]);
 
-        $this->assertSame('', $user->scope, 'scope comes from assignments, not from is_admin');
+        $this->assertSame('', $user->scope);
     }
 
     public function testScope_withoutId_isEmpty(): void

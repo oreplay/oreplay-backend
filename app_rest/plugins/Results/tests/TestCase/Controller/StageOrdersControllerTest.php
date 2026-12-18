@@ -37,13 +37,11 @@ use Results\Test\Fixture\RunnersFixture;
 use Results\Test\Fixture\StageOrdersFixture;
 use Results\Test\Fixture\StagesFixture;
 use Results\Test\Fixture\StageTypesFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 
 class StageOrdersControllerTest extends ApiCommonErrorsTest
 {
     protected array $fixtures = [
         FederationsFixture::LOAD,
-        UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
