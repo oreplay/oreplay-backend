@@ -518,6 +518,18 @@ class RunnersTableTest extends TestCase
         $this->assertEquals(true, $runner->is_nc);
     }
 
+    public function testRemoveFromRanking_keepsValuesNegativeWhenCalledTwice()
+    {
+        $this->Runners->RunnerResults->updateAll(['points_final' => 12.5], ['runner_id' => Runner::FIRST_RUNNER]);
+
+        $this->Runners->removeFromRanking(Runner::FIRST_RUNNER, 'F-22');
+        $this->Runners->removeFromRanking(Runner::FIRST_RUNNER, 'F-22');
+
+        $res = $this->Runners->RunnerResults->find()->where(['runner_id' => Runner::FIRST_RUNNER])->first();
+        $this->assertEquals(-12.5, $res->points_final);
+        $this->assertEquals('-4444', $this->Runners->get(Runner::FIRST_RUNNER)->bib_number);
+    }
+
     public function testMoveRunnersFromClassTo()
     {
         $this->Runners->RunnerResults->updateAll(['class_id' => ClassEntity::ME], ['id' => RunnerResult::FIRST_RES]);

@@ -310,12 +310,12 @@ class RunnersTable extends AppTable
     public function removeFromRanking(string $id, string $note): int
     {
         $fields = [
-            'points_final = points_final * -1',
+            'points_final = -ABS(points_final)',
             'note' => $note,
             'is_nc' => true
         ];
         $resUpdated = $this->RunnerResults->updateAll($fields, ['runner_id' => $id]);
-        $runnersUpdated = $this->updateAll(['bib_number = bib_number * -1', 'is_nc' => true], ['id' => $id]);
+        $runnersUpdated = $this->updateAll(['bib_number = -ABS(bib_number)', 'is_nc' => true], ['id' => $id]);
         return $resUpdated + $runnersUpdated;
     }
 
