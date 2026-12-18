@@ -5,8 +5,15 @@ declare(strict_types = 1);
 namespace Results\Controller;
 
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\ChecksAccessItself;
+use App\Lib\Rbac\Access\Granted;
+use App\Lib\Rbac\Access\SignedIn;
+use App\Lib\Rbac\Action;
 use App\Lib\Validator\ValidationException;
+use App\Model\Table\AssignmentsTable;
 use RestApi\Lib\Helpers\PaginationHelper;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\TokensTable;
@@ -23,24 +30,24 @@ class EventsController extends ApiController
         return true;
     }
 
+    #[ChecksAccessItself('hidden events are listed only to who may read them')]
     public function getList()
     {
         $paginator = new PaginationHelper($this->request);
         $filters = $paginator->processQueryFilters();
 
         $userId = null;
-        $isAdmin = false;
         if ($this->_getBearer()) {
-            $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
-            $isAdmin = $this->Events->Users->get($userId)->isManager();
+            $userId = (string)$this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
         }
 
-        $query = $this->Events->findPaginatedEvents($filters, $userId, $isAdmin);
+        $query = $this->Events->findPaginatedEvents($filters, $this->authorizer(), $userId);
 
         $this->flatResponse = true;
         $this->return = $paginator->getReturnArray($query, FullBaseUrl::host());
     }
 
+    #[ChecksAccessItself('a hidden event needs its event token or events:r on it')]
     protected function getData($id)
     {
         $rootEntity = 'data';
@@ -57,7 +64,7 @@ class EventsController extends ApiController
         /** @var Event $res */
         $res = $this->Events->getEventWithRelations($id);
         if (!$isDesktopClientAuthenticated && $res->is_hidden === true) {
-            $this->_getEventFromUser($id);
+            $this->_getAuthorizedEvent($id, Action::READ);
         }
         if ($isDesktopClientAuthenticated) {
             $res = $res->getVerySimplified();
@@ -83,6 +90,7 @@ class EventsController extends ApiController
         return substr($auth, strlen('Bearer '));
     }
 
+    #[SignedIn]
     protected function addNew($data)
     {
         $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
@@ -92,27 +100,31 @@ class EventsController extends ApiController
             throw new ValidationException($event, 400);
         }
         $event->users = [$this->Events->Users->get($userId)];
-        $this->return = $this->Events->saveOrFail($event, ['associated' => true]);
+        $this->return = $this->Events->getConnection()->transactional(function () use ($event, $userId) {
+            $saved = $this->Events->saveOrFail($event, ['associated' => true]);
+            AssignmentsTable::load()->assign($userId, ResultsRole::EVENT_MANAGER, EventDomain::of($saved->id), false);
+            return $saved;
+        });
     }
 
+    #[Granted(EventsTable::AUTHORIZATION_OBJECT)]
     protected function edit($id, $data)
     {
-        $event = $this->_getEventFromUser($id);
-        $event = $this->Events->patchEntity($event, $data);
+        $event = $this->Events->patchEntity($this->Events->get($id), $data);
         $saved = $this->Events->saveOrFail($event);
         $this->return = $this->Events->get($saved->id);
     }
 
+    #[Granted(EventsTable::AUTHORIZATION_OBJECT)]
     protected function delete($id)
     {
-        $event = $this->_getEventFromUser($id);
-        $this->Events->softDelete($event->id);
+        $this->Events->softDelete($this->Events->get($id)->id);
         $this->return = false;
     }
 
-    private function _getEventFromUser($id): Event
+    private function _getAuthorizedEvent(string $id, string $action): Event
     {
         $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
-        return $this->Events->getEventFromUser($id, $userId);
+        return $this->Events->getAuthorizedEvent($id, (string)$userId, $action, $this->authorizer());
     }
 }

@@ -8,6 +8,8 @@ use App\Lib\Consts\CacheGrp;
 use App\Lib\Exception\FinalResultsException;
 use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\ChecksAccessItself;
+use App\Lib\Rbac\Action;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Http\Exception\ConflictException;
@@ -120,7 +122,12 @@ class UploadsV2Controller extends ApiController
         if (TokensTable::load()->isValidEventToken($eventId, $this->_getBearer())) {
             return;
         }
-        EventsTable::load()->getEventFromUser($eventId, $this->_userIdFromAccessToken());
+        EventsTable::load()->getAuthorizedEvent(
+            $eventId,
+            $this->_userIdFromAccessToken(),
+            Action::FULL,
+            $this->authorizer()
+        );
     }
 
     private function _withReplayedUpload(array $data, string $eventId): array
@@ -176,6 +183,7 @@ class UploadsV2Controller extends ApiController
         return filter_var($requested, FILTER_VALIDATE_BOOLEAN);
     }
 
+    #[ChecksAccessItself('the event token, or events:f on the event')]
     protected function addNew($data)
     {
         $this->Classes = ClassesTable::load();

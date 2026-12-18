@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use Results\Lib\ClubMatcher\ClubOrganizerInfo;
 use Results\Lib\ClubMatcher\IncludedOrganizerFields;
 use Results\Model\Table\ClubsTable;
@@ -26,6 +27,7 @@ class StageClubsController extends ApiController
         $this->organizerInfo = new ClubOrganizerInfo(OrganizersTable::load());
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         $eventId = $this->request->getParam('eventID');

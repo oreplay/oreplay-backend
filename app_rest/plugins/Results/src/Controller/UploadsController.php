@@ -10,6 +10,7 @@ use App\Lib\Exception\InvalidPayloadException;
 use App\Lib\Exception\InvalidTokenException;
 use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\ChecksAccessItself;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\I18n\FrozenTime;
@@ -251,6 +252,7 @@ class UploadsController extends ApiController
         return $this->teamsTable()->TeamResults->getTarget();
     }
 
+    #[ChecksAccessItself('the event token')]
     protected function addNew($data)
     {
         $this->Classes = ClassesTable::load();

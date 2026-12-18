@@ -5,6 +5,10 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
@@ -34,6 +38,7 @@ class RunnerSearchControllerTest extends ApiCommonErrorsTest
         TeamsFixture::LOAD,
         RunnersFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
     ];
 
@@ -163,6 +168,16 @@ class RunnerSearchControllerTest extends ApiCommonErrorsTest
         $this->get($this->_search(['text' => '']));
 
         $this->assertResponseCode(400);
+    }
+
+    public function testSuperadminByAssignmentIsAllowed()
+    {
+        $this->skipNextRequestInSwagger();
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->get($this->_search(['text' => 'Firs']));
+
+        $this->assertResponseCode(200);
     }
 
     public function testForbiddenForNonManager()

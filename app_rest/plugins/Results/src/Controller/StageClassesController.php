@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use Results\Model\Table\ClassesTable;
 
 class StageClassesController extends ApiController
@@ -21,6 +22,7 @@ class StageClassesController extends ApiController
         $this->Classes = ClassesTable::load();
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         $eventId = $this->request->getParam('eventID');

@@ -117,11 +117,11 @@ refused with `400`, since its entries are not grouped by class.
 ## 5. v2 also accepts the session of the event's owner
 
 The desktop client has no user session, so both versions take the event token as the `Bearer`. The web
-admin uploads too, and there the organiser is already signed in: v2 also accepts their access token, under
-the rule every other admin endpoint applies (`EventsTable::getEventFromUser()` — a user linked to the event,
-or a manager). The event token is checked first, so the desktop client is untouched. A bearer that is
-neither answers `403 Invalid Bearer token`, as before; a valid session on someone else's event answers
-`403 Event not from this user`.
+admin uploads too, and there the organiser is already signed in: v2 also accepts their access token when
+they hold `events:f` on the event, the grant every other admin endpoint of the event asks
+(`EventsTable::getAuthorizedEvent()`). The event token is checked first, so the desktop client is
+untouched. A bearer that is neither answers `403 Invalid Bearer token`, as before; a valid session on
+someone else's event answers `403 Event not from this user`.
 
 v1 keeps the event token only: no client of it has a session to send.
 

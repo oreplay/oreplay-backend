@@ -5,12 +5,20 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Action;
+use App\Lib\Rbac\Authorizer;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use DateTime;
 use RestApi\Model\Entity\LinkHref;
 use RestApi\Model\Entity\LinkUri;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Federation;
 use Results\Model\Entity\Organizer;
@@ -38,6 +46,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
         StagesFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         UsersEventsFixture::LOAD,
         TokensFixture::LOAD,
         StageTypesFixture::LOAD,
@@ -78,6 +87,61 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertContains(EventsFixture::EVENT_TODAY, $ids);
     }
 
+    public function testGetList_showHidden_superadminByAssignmentSeesHiddenEvents()
+    {
+        $this->_assignToNonAdmin(CoreRole::SUPERADMIN, Domain::global(), true);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => EventsFixture::EVENT_TODAY]);
+
+        $this->get($this->_getEndpoint() . '?show_hidden=1');
+
+        $ids = array_column($this->assertJsonResponseOK()['data'], 'id');
+        $this->assertContains(EventsFixture::EVENT_TODAY, $ids);
+    }
+
+    public function testGetList_shouldFilterByAnEventManagerFromAssignments()
+    {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::of(EventsFixture::EVENT_TODAY), false);
+
+        $this->get($this->_getEndpoint() . '?user_id=' . UsersFixture::USER_NON_ADMIN_ID);
+
+        $ids = array_column($this->assertJsonResponseOK()['data'], 'id');
+        $this->assertSame([EventsFixture::EVENT_TODAY], $ids);
+    }
+
+    public function testGetList_showHidden_eventManagerOnTheCollectionSeesNoHiddenEventOfOthers()
+    {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection(), true);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => EventsFixture::EVENT_TODAY]);
+
+        $this->get($this->_getEndpoint() . '?show_hidden=1');
+
+        $ids = array_column($this->assertJsonResponseOK()['data'], 'id');
+        $this->assertNotContains(EventsFixture::EVENT_TODAY, $ids);
+    }
+
+    public function testGetList_shouldFilterBySuperadminToTheEventsTheyManage()
+    {
+        $this->get($this->_getEndpoint() . '?user_id=' . UsersFixture::USER_ADMIN_ID);
+
+        $ids = array_column($this->assertJsonResponseOK()['data'], 'id');
+        $this->assertSame([Event::FIRST_EVENT], $ids);
+    }
+
+    public function testGetList_shouldFilterByAUserWithoutEventsToNoEvent()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint() . '?user_id=' . UsersFixture::USER_NON_ADMIN_ID);
+
+        $this->assertSame([], $this->assertJsonResponseOK()['data']);
+    }
+
+    private function _assignToNonAdmin(string $role, Domain $domain, bool $subtree): void
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, $role, $domain, $subtree);
+    }
+
     public function testGetList_showHidden_ignoredForNonAdminNonOwner()
     {
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
@@ -92,9 +156,8 @@ class EventsControllerTest extends ApiCommonErrorsTest
     public function testGetList_showHidden_ownerSeesOwnHiddenButNotOthers()
     {
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::of(Event::FIRST_EVENT), false);
         $events = EventsTable::load();
-        $owner = $events->Users->get(UsersFixture::USER_NON_ADMIN_ID);
-        $events->Users->link($events->get(Event::FIRST_EVENT), [$owner]);
         $events->updateAll(['is_hidden' => true], ['id IN' => [Event::FIRST_EVENT, EventsFixture::EVENT_TODAY]]);
 
         $this->get($this->_getEndpoint() . '?show_hidden=1');
@@ -526,6 +589,52 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertException('Unauthorized', 401, 'Verify authorization error: The access token provided is invalid');
     }
 
+    public function testGetData_hiddenEventNeedsASession()
+    {
+        $this->_hideFirstEvent();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint() . Event::FIRST_EVENT);
+
+        $this->assertResponseCode(401);
+    }
+
+    public function testGetData_hiddenEventIsRefusedToWhoMayNotReadIt()
+    {
+        $this->_hideFirstEvent();
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->get($this->_getEndpoint() . Event::FIRST_EVENT);
+
+        $this->assertException('Forbidden', 403, 'Event not from this user');
+    }
+
+    public function testGetData_hiddenEventIsServedToWhoMayReadIt()
+    {
+        $this->_hideFirstEvent();
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::of(Event::FIRST_EVENT), false);
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->get($this->_getEndpoint() . Event::FIRST_EVENT);
+
+        $this->assertEquals(Event::FIRST_EVENT, $this->assertJsonResponseOK()['data']['id']);
+    }
+
+    public function testGetData_hiddenEventIsServedToItsDesktopClient()
+    {
+        $this->_hideFirstEvent();
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        $this->get($this->_getEndpoint() . Event::FIRST_EVENT);
+
+        $this->assertEquals(Event::FIRST_EVENT, $this->assertJsonResponseOK()['event']['id']);
+    }
+
+    private function _hideFirstEvent(): void
+    {
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => Event::FIRST_EVENT]);
+    }
+
     public function testAddNew()
     {
         $data = [
@@ -552,7 +661,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertArrayNotHasKey('users', $bodyDecoded['data']);
 
         /** @var Event $db */
-        $db = EventsTable::load()->getEventFromUser($bodyDecoded['data']['id'], UsersFixture::USER_ADMIN_ID);
+        $db = EventsTable::load()->get($bodyDecoded['data']['id']);
         $this->assertEquals($data['description'], $db->description);
         $this->assertEquals($data['federation_id'], $db->federation_id);
         $this->assertEquals($data['organizer_id'], $db->organizer_id);
@@ -564,6 +673,29 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($data['timezone'], $db->timezone);
         $this->assertEquals($data['website'], $db->website);
         $this->assertEquals($data['picture'], $db->picture);
+    }
+
+    public function testAddNew_makesTheCreatorItsEventManager()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $data = [
+            'description' => 'Created by a plain user',
+            'initial_date' => '2024-03-26',
+            'final_date' => '2024-03-26',
+            'federation_id' => Federation::FEDO,
+        ];
+
+        $this->post($this->_getEndpoint(), $data);
+
+        $eventId = $this->assertJsonResponseOK()['data']['id'];
+        $isEventManager = (new Authorizer())->can(
+            UsersFixture::USER_NON_ADMIN_ID,
+            EventDomain::of($eventId),
+            'events',
+            Action::FULL
+        );
+        $this->assertTrue($isEventManager, 'whoever creates an event manages it');
     }
 
     public function testAddNew_shouldNotAddFinalDateBefaoreInitialDate()
@@ -651,6 +783,23 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->patch($this->_getEndpoint() . EventsFixture::EVENT_TODAY, $data);
 
         $this->assertResponseCode(403);
+    }
+
+    public function testEdit_allowedByAnAssignmentWithoutUsersEventsRow()
+    {
+        $this->skipNextRequestInSwagger();
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of(EventsFixture::EVENT_TODAY),
+            false
+        );
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+
+        $this->patch($this->_getEndpoint() . EventsFixture::EVENT_TODAY, ['description' => 'Edited by its manager']);
+
+        $bodyDecoded = $this->assertJsonResponseOK();
+        $this->assertEquals('Edited by its manager', $bodyDecoded['data']['description']);
     }
 
     public function testEdit_adminCanEditEventTheyDoNotOwn()

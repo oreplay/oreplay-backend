@@ -4,18 +4,23 @@ declare(strict_types = 1);
 
 namespace Results\Test\TestCase\Controller;
 
+use App\Test\Fixture\AssignmentsFixture;
 use App\Controller\ApiController;
+use App\Model\Table\AssignmentsTable;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use Rankings\Model\Table\RankingOrganizersTable;
 use Rankings\Test\Fixture\RankingOrganizersFixture;
 use Results\Lib\Consts\UploadTypes;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\ResultType;
 use Results\Model\Entity\Runner;
 use Results\Model\Entity\Stage;
+use Results\Model\Table\EventsTable;
 use Results\Model\Table\RunnerResultsTable;
 use Results\Model\Table\StageOrdersTable;
 use Results\Test\Fixture\ClassesFixture;
@@ -35,6 +40,7 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         FederationsFixture::LOAD,
         UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
@@ -121,6 +127,23 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(Event::FIRST_EVENT, $db->event_id);
         $this->assertEquals(Stage::FIRST_STAGE, $db->stage_id);
         $this->assertNotEmpty($db->computed);
+    }
+
+    public function testAddNewNotFoundInADeletedEventOfItsManager()
+    {
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of(Event::FIRST_EVENT),
+            false
+        );
+        EventsTable::load()->softDelete(Event::FIRST_EVENT);
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->post($this->_getEndpoint(), ['description' => 'Stage order of a deleted event', 'stage_order' => 5]);
+
+        $this->assertResponseCode(404);
+        $this->assertEquals(1, StageOrdersTable::load()->find()->where(['stage_id' => Stage::FIRST_STAGE])->count());
     }
 
     public function testAddNewForbiddenForNonManager()

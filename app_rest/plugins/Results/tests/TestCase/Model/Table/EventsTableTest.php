@@ -4,6 +4,9 @@ declare(strict_types = 1);
 
 namespace Results\Test\TestCase\Model\Table;
 
+use App\Lib\Rbac\Authorizer;
+use App\Test\Fixture\AssignmentsFixture;
+use App\Test\Fixture\UsersFixture;
 use Cake\TestSuite\TestCase;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Federation;
@@ -11,8 +14,8 @@ use Results\Model\Entity\Stage;
 use Results\Model\Entity\StageType;
 use Results\Model\Entity\UploadLog;
 use Results\Model\Table\EventsTable;
-use Results\Model\Table\UploadLogsTable;
 use Results\Model\Table\RunnersTable;
+use Results\Model\Table\UploadLogsTable;
 use Results\Test\Fixture\EventsFixture;
 use Results\Test\Fixture\FederationsFixture;
 use Results\Test\Fixture\StagesFixture;
@@ -27,6 +30,8 @@ class EventsTableTest extends TestCase
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
         UploadLogsFixture::LOAD,
+        UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
     /** @var RunnersTable Runners */
     private $Events;
@@ -115,7 +120,7 @@ class EventsTableTest extends TestCase
             'initial_date:lte' => date('Y-m-d'),
             'final_date:gte' => date('Y-m-d'),
         ];
-        $events = $this->Events->findPaginatedEvents($filters)->all();
+        $events = $this->Events->findPaginatedEvents($filters, new Authorizer())->all();
         $this->assertEquals(1, $events->count());
         $this->assertEquals(EventsFixture::EVENT_TODAY, $events->first()->id);
 
@@ -123,27 +128,27 @@ class EventsTableTest extends TestCase
         $filters = [
             'when' => 'today',
         ];
-        $events = $this->Events->findPaginatedEvents($filters)->all();
+        $events = $this->Events->findPaginatedEvents($filters, new Authorizer())->all();
         $this->assertEquals(1, $events->count());
         $this->assertEquals(EventsFixture::EVENT_TODAY, $events->first()->id);
 
         // do not return hidden by default
         $this->Events->updateAll(['is_hidden' => true], ['id' => EventsFixture::EVENT_TODAY]);
-        $events = $this->Events->findPaginatedEvents($filters)->all();
+        $events = $this->Events->findPaginatedEvents($filters, new Authorizer())->all();
         $this->assertEquals(0, $events->count());
 
         // show_hidden is ignored for anonymous callers
         $filters['show_hidden'] = '1';
-        $events = $this->Events->findPaginatedEvents($filters)->all();
+        $events = $this->Events->findPaginatedEvents($filters, new Authorizer())->all();
         $this->assertEquals(0, $events->count());
 
         // admins see hidden events with show_hidden
-        $events = $this->Events->findPaginatedEvents($filters, null, true)->all();
+        $events = $this->Events->findPaginatedEvents($filters, new Authorizer(), UsersFixture::USER_ADMIN_ID)->all();
         $this->assertEquals(1, $events->count());
         $this->assertEquals(EventsFixture::EVENT_TODAY, $events->first()->id);
 
         // search by description
-        $events = $this->Events->findPaginatedEvents(['description' => 'Adventure'])->all();
+        $events = $this->Events->findPaginatedEvents(['description' => 'Adventure'], new Authorizer())->all();
         $this->assertEquals(1, $events->count());
         $this->assertEquals(EventsFixture::FIRST_RAID, $events->first()->id);
     }

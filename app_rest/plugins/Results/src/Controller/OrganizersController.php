@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use Results\Model\Table\OrganizersTable;
 
 /**
@@ -16,6 +17,7 @@ class OrganizersController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     public function getList()
     {
         $this->return = $this->Organizers->getOrganizers();

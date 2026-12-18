@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Results\Controller;
 
 use App\Lib\Consts\CacheGrp;
+use App\Lib\Rbac\Access\Granted;
+use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Cache\Cache;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\I18n\FrozenTime;
@@ -15,6 +17,7 @@ use Results\Model\Table\ClassesTable;
 use Results\Model\Table\ClubsTable;
 use Results\Model\Table\ControlsTable;
 use Results\Model\Table\CoursesTable;
+use Results\Model\Table\EventsTable;
 use Results\Model\Table\RawUploadsTable;
 use Results\Model\Table\RunnerResultsTable;
 use Results\Model\Table\RunnersTable;
@@ -35,22 +38,24 @@ class StagesController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     public function getList()
     {
         $eventId = $this->request->getParam('eventID');
         $this->return = $this->Stages->findAllInEvent($eventId)->all();
     }
 
+    #[PublicAccess]
     protected function getData($id)
     {
         $eventId = $this->request->getParam('eventID');
         $this->return = $this->Stages->getByEvent($id, $eventId);
     }
 
+    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
     protected function addNew($data)
     {
-        $eventId = $this->request->getParam('eventID');
-        $this->_isUserAllowedInEvent($eventId);
+        $eventId = $this->_getRouteEvent()->id;
         /** @var Stage $stage */
         $stage = $this->Stages->patchFromNewWithUuid($data);
         $stage->event_id = $eventId;
@@ -64,10 +69,11 @@ class StagesController extends ApiController
         RawUploadsTable::load()->hardDeleteOld(); // this should be removed when implemented in front
     }
 
+    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
     protected function delete($id)
     {
-        $eventId = $this->request->getParam('eventID');
-        $this->_isUserAllowedInStage($eventId, $id);
+        $eventId = $this->_getRouteEvent()->id;
+        $this->_assertStageOfEvent($eventId, $id);
         UploadLogsTable::load()->assertResultsAreNotFinal($eventId, $id);
 
         $clean = $this->getRequest()->getQuery('clean');
@@ -104,10 +110,11 @@ class StagesController extends ApiController
         StageOrdersTable::load()->deleteCache($stageId);
     }
 
+    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
     protected function edit($id, $data)
     {
-        $eventId = $this->request->getParam('eventID');
-        $this->_isUserAllowedInStage($eventId, $id);
+        $eventId = $this->_getRouteEvent()->id;
+        $this->_assertStageOfEvent($eventId, $id);
 
         $stage =$this->Stages->get($id);
         $stage = $this->Stages->patchEntity($stage, $data);
@@ -132,15 +139,8 @@ class StagesController extends ApiController
         return filter_var($data['state_end'], FILTER_VALIDATE_BOOLEAN);
     }
 
-    private function _isUserAllowedInEvent(string $eventId): void
+    private function _assertStageOfEvent(string $eventId, string $stageId): void
     {
-        $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
-        $this->Stages->Events->getEventFromUser($eventId, $userId);
-    }
-
-    private function _isUserAllowedInStage(string $eventId, string $stageId): void
-    {
-        $this->_isUserAllowedInEvent($eventId);
         $stage = $this->Stages->find()->where(['id' => $stageId, 'event_id' => $eventId])->first();
         if (!$stage) {
             throw new ForbiddenException('The stage is not from this event');

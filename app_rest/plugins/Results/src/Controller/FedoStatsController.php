@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use RestApi\Model\Entity\RestApiEntity;
 use Results\Model\Table\RunnerResultsTable;
 
@@ -31,6 +32,7 @@ class FedoStatsController extends ApiController
         return explode(',', $officialSub20M);
     }
 
+    #[PublicAccess]
     public function getList()
     {
         $eventId = $this->request->getParam('eventID');

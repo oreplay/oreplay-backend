@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Results\Model\Table;
 
 use App\Lib\Consts\CacheGrp;
+use App\Lib\Rbac\Action;
+use App\Lib\Rbac\Authorizer;
 use App\Model\Table\AppTable;
 use App\Model\Table\UsersTable;
 use Cake\Cache\Cache;
@@ -16,6 +18,7 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\Validation\Validator;
 use DateTime;
 use RestApi\Lib\Exception\DetailedException;
+use Results\Lib\Rbac\EventDomain;
 use Results\Model\Entity\Event;
 
 /**
@@ -86,7 +89,7 @@ class EventsTable extends AppTable
      * @return Query With the selected events
      * @throws BadRequestException If a filter value is not within allowed range
      */
-    public function findPaginatedEvents(array $filters, ?string $userId = null, bool $isAdmin = false): Query
+    public function findPaginatedEvents(array $filters, Authorizer $authorizer, ?string $userId = null): Query
     {
         $today = new DateTime('now');
         $today = $today->format('Y-m-d');
@@ -94,7 +97,7 @@ class EventsTable extends AppTable
         $query = $this->find();
 
         $isShowHiddenOn = ($filters['show_hidden'] ?? null) === '1';
-        $this->_applyHiddenVisibility($query, $isShowHiddenOn, $userId, $isAdmin);
+        $this->_applyHiddenVisibility($query, $isShowHiddenOn, $userId, $authorizer);
 
         $description = $filters['description'] ?? null;
         if ($description) {
@@ -123,13 +126,10 @@ class EventsTable extends AppTable
         $query = $query->handleTimeFilter($filters, 'initial_date');
         $query = $query->handleTimeFilter($filters, 'final_date');
 
-        $userId = $filters['user_id'] ?? null;
-        if ($userId) {
-            $query->innerJoinWith(UsersTable::name(), function (Query $query) use ($userId) {
-                return $query->where([
-                    'Users.id' => $userId,
-                ]);
-            });
+        $managerId = $filters['user_id'] ?? null;
+        if ($managerId) {
+            $managed = $authorizer->reach($managerId, self::AUTHORIZATION_OBJECT, Action::FULL);
+            $query->where([$this->aliasField('id') . ' IN' => $managed->assignedIds]);
         }
 
         if ($when === 'future') {
@@ -141,30 +141,22 @@ class EventsTable extends AppTable
         return $query->contain(OrganizersTable::name());
     }
 
-    private function _applyHiddenVisibility(Query $query, bool $showHidden, ?string $userId, bool $isAdmin): void
-    {
-        if ($showHidden && $isAdmin) {
+    private function _applyHiddenVisibility(
+        Query $query,
+        bool $showHidden,
+        ?string $userId,
+        Authorizer $authorizer
+    ): void {
+        $isVisible = [$this->aliasField('is_hidden') => false];
+        if (!$showHidden || !$userId) {
+            $query->where($isVisible);
             return;
         }
-        if ($showHidden && $userId) {
-            $query->where(['OR' => [
-                $this->aliasField('is_hidden') => false,
-                $this->aliasField('id') . ' IN' => $this->_ownEventIdsQuery($userId),
-            ]]);
+        $readable = $authorizer->reach($userId, self::AUTHORIZATION_OBJECT, Action::READ);
+        if ($readable->coversEveryDomain) {
             return;
         }
-        $query->where(['is_hidden' => false]);
-    }
-
-    private function _ownEventIdsQuery(string $userId): Query
-    {
-        $junction = $this->getAssociation(UsersTable::name())->junction();
-        return $junction->find()
-            ->select([$junction->aliasField('event_id')])
-            ->where([
-                $junction->aliasField('user_id') => $userId,
-                $junction->aliasField('deleted') . ' IS' => null,
-            ]);
+        $query->where(['OR' => [$isVisible, $this->aliasField('id') . ' IN' => $readable->assignedIds]]);
     }
 
     /**
@@ -209,6 +201,16 @@ class EventsTable extends AppTable
             })
             ->firstOrFail();
         if (!$event->getFirstUser() && !UsersTable::load()->get($userId)->isManager()) {
+            throw new ForbiddenException('Event not from this user');
+        }
+        return $event;
+    }
+
+    public function getAuthorizedEvent(string $eventId, string $userId, string $action, Authorizer $authorizer): Event
+    {
+        /** @var Event $event */
+        $event = $this->get($eventId);
+        if (!$authorizer->can($userId, EventDomain::of($eventId), self::AUTHORIZATION_OBJECT, $action)) {
             throw new ForbiddenException('Event not from this user');
         }
         return $event;

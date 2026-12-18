@@ -5,16 +5,22 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Consts\CacheGrp;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
-use App\Lib\Consts\CacheGrp;
 use Cake\Cache\Cache;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Rankings\Model\Table\RankingsTable;
+use Rankings\Test\Fixture\RankingsFixture;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\Consts\UploadTypes;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Lib\UploadConfigChecker;
 use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Event;
@@ -36,16 +42,16 @@ use Results\Model\Table\RunnerResultsTable;
 use Results\Model\Table\RunnersTable;
 use Results\Model\Table\SplitsTable;
 use Results\Model\Table\StagesTable;
-use Results\Model\Table\UploadLogsTable;
 use Results\Model\Table\TeamResultsTable;
 use Results\Model\Table\TeamsTable;
-use Results\Model\Table\UsersEventsTable;
+use Results\Model\Table\UploadLogsTable;
 use Results\Test\Fixture\ClassesFixture;
 use Results\Test\Fixture\ClubsFixture;
 use Results\Test\Fixture\ControlsFixture;
 use Results\Test\Fixture\ControlTypesFixture;
 use Results\Test\Fixture\CoursesFixture;
 use Results\Test\Fixture\EventsFixture;
+use Results\Test\Fixture\RawUploadsFixture;
 use Results\Test\Fixture\ResultTypesFixture;
 use Results\Test\Fixture\RunnerResultsFixture;
 use Results\Test\Fixture\RunnersFixture;
@@ -56,9 +62,6 @@ use Results\Test\Fixture\TeamResultsFixture;
 use Results\Test\Fixture\TeamsFixture;
 use Results\Test\Fixture\TokensFixture;
 use Results\Test\Fixture\UsersEventsFixture;
-use Rankings\Model\Table\RankingsTable;
-use Rankings\Test\Fixture\RankingsFixture;
-use Results\Test\Fixture\RawUploadsFixture;
 use Results\Test\TestCase\Controller\UploadExamples\IntermediateExamples;
 use Results\Test\TestCase\Controller\UploadExamples\MixedExamples;
 use Results\Test\TestCase\Controller\UploadExamples\RelayExamples;
@@ -92,6 +95,7 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         TeamResultsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         UsersEventsFixture::LOAD,
         RawUploadsFixture::LOAD,
         RankingsFixture::LOAD,
@@ -323,12 +327,12 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
 
     private function _linkNonAdminUserTo(string $eventId): void
     {
-        $UsersEvents = UsersEventsTable::load();
-        $ownership = $UsersEvents->newEmptyEntity();
-        $ownership->user_id = UsersFixture::USER_NON_ADMIN_ID;
-        $ownership->event_id = $eventId;
-        $ownership->is_admin = false;
-        $UsersEvents->saveOrFail($ownership);
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of($eventId),
+            false
+        );
     }
 
     /**
@@ -1081,12 +1085,12 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
 
     public function testAddNew_shouldAcceptTheAccessTokenOfAUserWhoOwnsTheEvent()
     {
-        $UsersEvents = UsersEventsTable::load();
-        $ownership = $UsersEvents->newEmptyEntity();
-        $ownership->user_id = UsersFixture::USER_NON_ADMIN_ID;
-        $ownership->event_id = Event::FIRST_EVENT;
-        $ownership->is_admin = false;
-        $UsersEvents->saveOrFail($ownership);
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of(Event::FIRST_EVENT),
+            false
+        );
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
 
         $data = ['oreplay_data_transfer' => ResultExamples::resultSimpleFinishTime()];

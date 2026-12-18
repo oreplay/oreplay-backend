@@ -5,15 +5,15 @@ declare(strict_types = 1);
 namespace Results\Controller;
 
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Http\Exception\BadRequestException;
-use Cake\Http\Exception\ForbiddenException;
 use Cake\I18n\FrozenTime;
-use RestApi\Lib\Exception\DetailedException;
+use Results\Lib\Rbac\Access\EventSecret;
+use Results\Lib\Rbac\Access\EventToken;
 use Results\Lib\UploadHelper;
 use Results\Lib\UploadMetrics;
 use Results\Model\Entity\UploadLog;
 use Results\Model\Table\RawUploadsTable;
-use Results\Model\Table\TokensTable;
 use Results\Model\Table\UploadLogsTable;
 
 class RawUploadsController extends ApiController
@@ -23,12 +23,12 @@ class RawUploadsController extends ApiController
         return true;
     }
 
+    #[EventSecret]
     protected function getList()
     {
-        $eventId = $this->_checkSecret();
-        $stageId = $this->request->getQuery('stage_id');
-        $res = UploadLogsTable::load()->getByEventId($eventId, $stageId);
         $secret = $this->request->getParam('eventID');
+        $stageId = $this->request->getQuery('stage_id');
+        $res = UploadLogsTable::load()->getByEventId(EventSecret::eventIdIn($secret), $stageId);
         $toRet = [];
         /** @var UploadLog $record */
         foreach ($res as $record) {
@@ -42,21 +42,10 @@ class RawUploadsController extends ApiController
         $this->return = $toRet;
     }
 
-    private function _checkSecret(): string
-    {
-        $secret = $this->request->getParam('eventID');
-        $eventId = substr($secret, 0, 36);
-        $token = substr($secret, 36);
-        $isDesktopClientAuthenticated = TokensTable::load()->isValidEventToken($eventId, $token);
-        if (!$isDesktopClientAuthenticated) {
-            throw new DetailedException('Invalid event secret ' . $secret);
-        }
-        return $eventId;
-    }
-
+    #[EventSecret]
     protected function getData($id)
     {
-        $eventId = $this->_checkSecret();
+        $eventId = EventSecret::eventIdIn($this->request->getParam('eventID'));
 
         $created = new FrozenTime($id);
         if (!$created) {
@@ -75,16 +64,10 @@ class RawUploadsController extends ApiController
         $file->fwrite(json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     }
 
+    #[EventToken]
     protected function addNew($data)
     {
         $helper = new UploadHelper($data, $this->request->getParam('eventID'), new UploadMetrics());
-
-        $token = $this->_getBearer();
-        $isDesktopClientAuthenticated = TokensTable::load()->isValidEventToken($helper->getEventId(), $token);
-        if (!$isDesktopClientAuthenticated) {
-            throw new ForbiddenException('Invalid Bearer token');
-        }
-
         $helper->validateConfigChecker();
 
         $log = UploadLogsTable::load()->saveUploadLog($helper);
@@ -92,15 +75,7 @@ class RawUploadsController extends ApiController
         $this->return = $log;
     }
 
-    private function _getBearer(): ?string
-    {
-        $auth = $this->getRequest()->getHeader('Authorization')[0] ?? null;
-        if (!$auth) {
-            return null;
-        }
-        return substr($auth, strlen('Bearer '));
-    }
-
+    #[PublicAccess]
     protected function delete($id)
     {
         if ($id !== 'old') {

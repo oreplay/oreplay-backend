@@ -10,6 +10,9 @@ use Cake\Core\PluginApplicationInterface;
 use Cake\Routing\RouteBuilder;
 use RestApi\Lib\RestPlugin;
 use Results\Lib\Rbac\ResultsScopeContributor;
+use Results\Model\Table\EventsTable;
+use Results\Model\Table\OrganizersTable;
+use Results\Model\Table\RunnersTable;
 
 class ResultsPlugin extends RestPlugin
 {
@@ -17,7 +20,11 @@ class ResultsPlugin extends RestPlugin
     {
         parent::bootstrap($app);
         ScopeRegistry::instance()->add(new ResultsScopeContributor());
-        RbacRegistry::instance()->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
+        $registry = RbacRegistry::instance();
+        $registry->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
+        $registry->addObject(EventsTable::AUTHORIZATION_OBJECT, EventsTable::AUTHORIZATION_DOMAIN);
+        $registry->addObject(OrganizersTable::AUTHORIZATION_OBJECT, OrganizersTable::AUTHORIZATION_DOMAIN);
+        $registry->addObject(RunnersTable::AUTHORIZATION_OBJECT, RunnersTable::AUTHORIZATION_DOMAIN);
     }
 
     protected function routeConnectors(RouteBuilder $builder): void

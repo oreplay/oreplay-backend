@@ -16,6 +16,8 @@ use Results\Lib\ClubMatcher\OrganizerMatcher;
  */
 class OrganizersTable extends AppTable
 {
+    public const string AUTHORIZATION_OBJECT = 'organizers';
+    public const string AUTHORIZATION_DOMAIN = 'organizer';
     private const MATCHER_CACHE_KEY = '_organizerMatcher';
 
     public function initialize(array $config): void

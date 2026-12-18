@@ -5,6 +5,10 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
@@ -17,6 +21,7 @@ class OrganizersManagementControllerTest extends ApiCommonErrorsTest
     protected array $fixtures = [
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         OrganizersFixture::LOAD,
     ];
 
@@ -49,6 +54,16 @@ class OrganizersManagementControllerTest extends ApiCommonErrorsTest
         $json = $this->assertJsonResponseOK();
         $names = array_column($json['data'], 'name');
         $this->assertEquals([Organizer::NAME, 'NAVARRA-O'], $names);
+    }
+
+    public function testHeadOnAnOrganizerIsNotImplemented()
+    {
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+
+        $this->skipNextRequestInSwagger();
+        $this->head($this->_getEndpoint() . Organizer::ID);
+
+        $this->assertResponseCode(501);
     }
 
     public function testAddNewGeneratesUuidServerSide()
@@ -152,6 +167,17 @@ class OrganizersManagementControllerTest extends ApiCommonErrorsTest
         $this->delete($this->_getEndpoint() . 'doesNotExist');
 
         $this->assertException('Not Found', 404);
+    }
+
+    public function testSuperadminByAssignmentIsAllowed()
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), $this->_validCreateData());
+
+        $this->assertJsonResponseOK();
     }
 
     public function testNonManagerIsForbidden()
