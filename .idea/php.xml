@@ -132,7 +132,6 @@
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/complexity" />
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/type" />
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/lines-of-code" />
-      <path value="$PROJECT_DIR$/app_rest/vendor/robmorgan/phinx" />
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/global-state" />
       <path value="$PROJECT_DIR$/app_rest/vendor/slevomat/coding-standard" />
       <path value="$PROJECT_DIR$/app_rest/vendor/evenement/evenement" />
@@ -145,7 +144,6 @@
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/diff" />
       <path value="$PROJECT_DIR$/app_rest/vendor/sebastian/version" />
       <path value="$PROJECT_DIR$/app_rest/vendor/symfony/service-contracts" />
-      <path value="$PROJECT_DIR$/app_rest/vendor/symfony/config" />
       <path value="$PROJECT_DIR$/app_rest/vendor/symfony/polyfill-intl-normalizer" />
       <path value="$PROJECT_DIR$/app_rest/vendor/symfony/event-dispatcher-contracts" />
       <path value="$PROJECT_DIR$/app_rest/vendor/symfony/string" />
@@ -245,6 +243,13 @@
       <path value="$PROJECT_DIR$/app_rest/vendor/tecnickcom/tc-lib-pdf-filter" />
       <path value="$PROJECT_DIR$/app_rest/vendor/tecnickcom/tc-lib-file" />
       <path value="$PROJECT_DIR$/app_rest/vendor/tecnickcom/tc-lib-barcode" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/psr/link" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/psr/cache" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/casbin/casbin" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/symfony/cache-contracts" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/symfony/cache" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/symfony/expression-language" />
+      <path value="$PROJECT_DIR$/app_rest/vendor/symfony/var-exporter" />
     </include_path>
   </component>
   <component name="PhpInterpreters">

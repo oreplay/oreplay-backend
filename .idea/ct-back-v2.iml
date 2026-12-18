@@ -17,6 +17,7 @@
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/RadioRelay/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/RadioRelay/tests" isTestSource="true" packagePrefix="RadioRelay\Test\" />
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/Rankings/src" isTestSource="false" packagePrefix="Rankings\" />
+      <sourceFolder url="file://$MODULE_DIR$/app_rest/spec" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/Rankings/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/Rankings/tests" isTestSource="true" packagePrefix="Rankings\Test\" />
       <sourceFolder url="file://$MODULE_DIR$/app_rest/plugins/HeadlessPdfs/src" isTestSource="false" packagePrefix="HeadlessPdfs\" />
@@ -43,6 +44,12 @@
       <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/tecnickcom/tc-lib-pdf-sign" />
       <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/tecnickcom/tc-lib-unicode" />
       <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/tecnickcom/tc-lib-unicode-data" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/casbin/casbin" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/psr/cache" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/symfony/cache" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/symfony/cache-contracts" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/symfony/expression-language" />
+      <excludeFolder url="file://$MODULE_DIR$/app_rest/vendor/symfony/var-exporter" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

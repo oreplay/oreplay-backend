@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a4a9d78db1ca2146456d246a5a4e7ad",
+    "content-hash": "25b1aa091fdf9c3e9aa08352144548c4",
     "packages": [
         {
             "name": "bshaffer/oauth2-server-php",
@@ -320,30 +320,29 @@
         },
         {
             "name": "cakephp/migrations",
-            "version": "4.9.7",
+            "version": "5.2.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/cakephp/migrations.git",
-                "reference": "7745bb8489b1aaaa17811db9ca4f3a1f153d7d98"
+                "reference": "461212704e8096411c7db0f17987b2ef06d6432f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/cakephp/migrations/zipball/7745bb8489b1aaaa17811db9ca4f3a1f153d7d98",
-                "reference": "7745bb8489b1aaaa17811db9ca4f3a1f153d7d98",
+                "url": "https://api.github.com/repos/cakephp/migrations/zipball/461212704e8096411c7db0f17987b2ef06d6432f",
+                "reference": "461212704e8096411c7db0f17987b2ef06d6432f",
                 "shasum": ""
             },
             "require": {
-                "cakephp/cache": "^5.2.9",
-                "cakephp/database": "^5.2.9",
-                "cakephp/orm": "^5.2.9",
-                "php": ">=8.1",
-                "robmorgan/phinx": "0.16.10"
+                "cakephp/cache": "^5.3.0",
+                "cakephp/database": "^5.3.2",
+                "cakephp/orm": "^5.3.0",
+                "php": ">=8.2"
             },
             "require-dev": {
                 "cakephp/bake": "^3.3",
-                "cakephp/cakephp": "^5.2.9",
+                "cakephp/cakephp": "^5.3.0",
                 "cakephp/cakephp-codesniffer": "^5.0",
-                "phpunit/phpunit": "^10.5.5 || ^11.1.3 || ^12.2.4"
+                "phpunit/phpunit": "^11.5.3 || ^12.1.3 || ^13.0"
             },
             "suggest": {
                 "cakephp/bake": "If you want to generate migrations.",
@@ -365,7 +364,7 @@
                     "homepage": "https://github.com/cakephp/migrations/graphs/contributors"
                 }
             ],
-            "description": "Database Migration plugin for CakePHP based on Phinx",
+            "description": "Database Migration plugin for CakePHP",
             "homepage": "https://github.com/cakephp/migrations",
             "keywords": [
                 "cakephp",
@@ -378,7 +377,7 @@
                 "issues": "https://github.com/cakephp/migrations/issues",
                 "source": "https://github.com/cakephp/migrations"
             },
-            "time": "2026-04-30T19:46:00+00:00"
+            "time": "2026-12-09T15:30:16+00:00"
         },
         {
             "name": "cakephp/plugin-installer",
@@ -1245,22 +1244,22 @@
         },
         {
             "name": "freefri/cake-rest-api",
-            "version": "0.9.0",
+            "version": "0.9.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/freefri/cake-rest-api.git",
-                "reference": "92035ac6b9eedd02f2d307e492a5b35d0779ac64"
+                "reference": "8dc4e8ff0022a2c3eed9d5ef04464dc84754c506"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/freefri/cake-rest-api/zipball/92035ac6b9eedd02f2d307e492a5b35d0779ac64",
-                "reference": "92035ac6b9eedd02f2d307e492a5b35d0779ac64",
+                "url": "https://api.github.com/repos/freefri/cake-rest-api/zipball/8dc4e8ff0022a2c3eed9d5ef04464dc84754c506",
+                "reference": "8dc4e8ff0022a2c3eed9d5ef04464dc84754c506",
                 "shasum": ""
             },
             "require": {
                 "bshaffer/oauth2-server-php": "~1.14",
                 "cakephp/cakephp": "^5.4.4",
-                "cakephp/migrations": "^4.6 || ^5.0",
+                "cakephp/migrations": "^5.2.6",
                 "composer/composer": "^2.0",
                 "eduplex-api/cake-api-swagger": "^0.3.1",
                 "ext-json": "*",
@@ -1307,33 +1306,34 @@
                 "issues": "https://github.com/freefri/cake-rest-api/issues",
                 "source": "https://github.com/freefri/cake-rest-api"
             },
-            "time": "2026-11-09T13:01:30+00:00"
+            "time": "2026-12-18T18:56:54+00:00"
         },
         {
             "name": "freefri/cake-rest-api-oauth",
-            "version": "0.2.4",
+            "version": "0.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/freefri/cake-rest-api-oauth.git",
-                "reference": "8c9de554dd78e553c3029430db120ca45ce4d3fd"
+                "reference": "a9becaed21ecf4bab02b1ed927a75db042c3c036"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/freefri/cake-rest-api-oauth/zipball/8c9de554dd78e553c3029430db120ca45ce4d3fd",
-                "reference": "8c9de554dd78e553c3029430db120ca45ce4d3fd",
+                "url": "https://api.github.com/repos/freefri/cake-rest-api-oauth/zipball/a9becaed21ecf4bab02b1ed927a75db042c3c036",
+                "reference": "a9becaed21ecf4bab02b1ed927a75db042c3c036",
                 "shasum": ""
             },
             "require": {
                 "bshaffer/oauth2-server-php": "~1.14",
                 "cakephp/cakephp": "^5.3.6",
-                "cakephp/migrations": "^4.6",
+                "cakephp/migrations": "^5.0",
                 "composer/composer": "^2.0",
                 "eduplex-api/cake-api-swagger": "^0.3",
                 "ext-json": "*",
                 "ext-mbstring": "*",
                 "firebase/php-jwt": "5.*",
                 "freefri/cake-rest-api": ">=0.7.15",
-                "php": ">=8.2"
+                "php": ">=8.2",
+                "robmorgan/phinx": "0.16.10"
             },
             "require-dev": {
                 "cakephp/cakephp-codesniffer": "4.*",
@@ -1376,7 +1376,7 @@
                 "issues": "https://github.com/freefri/cake-rest-api-oauth/issues",
                 "source": "https://github.com/freefri/cake-rest-api-oauth"
             },
-            "time": "2026-10-22T05:43:23+00:00"
+            "time": "2026-12-18T20:51:49+00:00"
         },
         {
             "name": "justinrainbow/json-schema",
