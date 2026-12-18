@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Rankings;
 
+use App\Lib\Rbac\RbacRegistry;
 use App\Lib\Rbac\ScopeRegistry;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Routing\RouteBuilder;
@@ -11,6 +12,7 @@ use Rankings\Controller\RankingComputeClassController;
 use Rankings\Controller\RankingComputeStageController;
 use Rankings\Lib\Rbac\RankingsScopeContributor;
 use Rankings\Lib\Rbac\StubRankingMembership;
+use Rankings\Model\Table\RankingsTable;
 use RestApi\Lib\RestPlugin;
 
 class RankingsPlugin extends RestPlugin
@@ -19,6 +21,9 @@ class RankingsPlugin extends RestPlugin
     {
         parent::bootstrap($app);
         ScopeRegistry::instance()->add(new RankingsScopeContributor(new StubRankingMembership()));
+        $registry = RbacRegistry::instance();
+        $registry->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
+        $registry->addObject(RankingsTable::AUTHORIZATION_OBJECT, RankingsTable::AUTHORIZATION_DOMAIN);
     }
 
     protected function routeConnectors(RouteBuilder $builder): void

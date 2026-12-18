@@ -189,21 +189,17 @@ class EventsTable extends AppTable
         return $res;
     }
 
-    public function getEventFromUser(string $eventId, string $userId): Event
-    {
-        /** @var Event $event */
-        $event = $this->find()
-            ->where(['id' => $eventId])
-            ->contain(UsersTable::name(), function (Query $query) use ($userId) {
-                return $query->where([
-                    'Users.id' => $userId,
-                ]);
-            })
-            ->firstOrFail();
-        if (!$event->getFirstUser() && !UsersTable::load()->get($userId)->isManager()) {
-            throw new ForbiddenException('Event not from this user');
+    public function assertStageReadableBy(
+        string $eventId,
+        string $stageId,
+        string $userId,
+        Authorizer $authorizer
+    ): void {
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
+        $event = $this->get($eventId);
+        if ($event->is_hidden) {
+            $authorizer->authorize($userId, EventDomain::of($eventId), self::AUTHORIZATION_OBJECT, Action::READ);
         }
-        return $event;
     }
 
     public function getAuthorizedEvent(string $eventId, string $userId, string $action, Authorizer $authorizer): Event

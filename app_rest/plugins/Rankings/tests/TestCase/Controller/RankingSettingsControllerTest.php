@@ -5,24 +5,42 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use Cake\Cache\Cache;
+use Rankings\Lib\Rbac\RankingDomain;
+use Rankings\Lib\Rbac\RankingsRole;
 use Rankings\Lib\ScoringAlgorithms\SimpleScoreCalculator;
 use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingsFixture;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
+use Results\Model\Entity\Event;
+use Results\Model\Entity\Federation;
+use Results\Model\Entity\Stage;
 use Results\Test\Fixture\EventsFixture;
+use Results\Test\Fixture\FederationsFixture;
 use Results\Test\Fixture\StagesFixture;
+use Results\Test\Fixture\StageTypesFixture;
 
 class RankingSettingsControllerTest extends ApiCommonErrorsTest
 {
+    private const string OTHER_RANKING = '0b3a1c55-2f61-4d0e-9a51-7c1f3d9e8a10';
+
     protected array $fixtures = [
         EventsFixture::LOAD,
         StagesFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         RankingsFixture::LOAD,
+        FederationsFixture::LOAD,
+        StageTypesFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -35,7 +53,7 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
         return [
             'scoring_algorithm' => SimpleScoreCalculator::class,
             'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
-            'stage_id' => StagesFixture::STAGE_RANKING,
+            'stage_id' => StagesFixture::STAGE_RANKING_WITHOUT_RANKING,
             'max_points' => 100,
             'round_precision' => 0,
         ];
@@ -80,7 +98,11 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
     {
         // the fixture ranking 'regional100pts' is created 2024-01-02
         $this->_insertRankingCreatedAt('oldest2020', '2020-01-01 00:00:00');
-        $this->_insertRankingCreatedAt('newest2030', '2030-01-01 00:00:00');
+        $this->_insertRankingCreatedAt(
+            'newest2030',
+            '2030-01-01 00:00:00',
+            ['stage_id' => StagesFixture::STAGE_RANKING_WITHOUT_RANKING_2]
+        );
 
         $this->get($this->_getEndpoint() . '?limit=2&page=1');
 
@@ -206,6 +228,28 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
         $this->get($this->_getEndpoint() . 'doesNotExist');
 
         $this->assertException('Not Found', 404);
+    }
+
+    public function testAddNew_refusesAStageThatHoldsAnotherRanking()
+    {
+        $this->skipNextRequestInSwagger();
+        $data = ['stage_id' => StagesFixture::STAGE_RANKING] + $this->_validCreateData();
+
+        $this->post($this->_getEndpoint(), $data);
+
+        $this->assertResponseCode(400);
+        $this->assertSame(1, RankingsTable::load()->find()->where(['stage_id' => StagesFixture::STAGE_RANKING])->count());
+    }
+
+    public function testEdit_refusesMovingARankingOntoTheStageOfAnother()
+    {
+        $this->_insertRankingCreatedAt(self::OTHER_RANKING, '2026-01-01 10:00:00');
+        $this->skipNextRequestInSwagger();
+
+        $this->patch($this->_getEndpoint() . self::OTHER_RANKING, ['stage_id' => StagesFixture::STAGE_RANKING]);
+
+        $this->assertResponseCode(400);
+        $this->assertNotSame(StagesFixture::STAGE_RANKING, RankingsTable::load()->get(self::OTHER_RANKING)->getStageId());
     }
 
     public function testAddNewGeneratesUuidServerSide()
@@ -344,6 +388,17 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
         $this->assertNotNull($deleted->deleted);
     }
 
+    public function testSuperadminByAssignmentIsAllowed()
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertJsonResponseOK();
+    }
+
     public function testNonManagerIsForbidden()
     {
         $this->clearUserCache();
@@ -352,5 +407,146 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
         $this->get($this->_getEndpoint());
 
         $this->assertException('Forbidden', 403);
+    }
+
+    public function testGetList_coordinatorWithoutRankingsGetsAnEmptyList()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::collection());
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertSame([], $this->assertJsonResponseOK()['data']);
+    }
+
+    public function testGetList_coordinatorSeesOnlyTheRankingsTheyMayEdit()
+    {
+        $this->_insertRankingCreatedAt(self::OTHER_RANKING, '2026-01-01 10:00:00');
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::collection());
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::of(RankingsTable::FIRST_RANKING));
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $ids = array_column($this->assertJsonResponseOK()['data'], 'id');
+        $this->assertSame([RankingsTable::FIRST_RANKING], $ids);
+    }
+
+    public function testAddNew_coordinatorCannotCreateARanking()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::collection());
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), $this->_validCreateData());
+
+        $this->assertException('Forbidden', 403);
+    }
+
+    public function testAddNew_managerCreatesTheEventStageAndRankingAsTheFrontendDoes()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+
+        $this->skipNextRequestInSwagger();
+        $this->post(ApiController::ROUTE_PREFIX . '/events/', [
+            'description' => 'Regional ranking',
+            'initial_date' => '2026-03-01',
+            'final_date' => '2026-03-01',
+            'federation_id' => Federation::FEDO,
+        ]);
+        $eventId = $this->assertJsonResponseOK()['data']['id'];
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->skipNextRequestInSwagger();
+        $this->post(ApiController::ROUTE_PREFIX . '/events/' . $eventId . '/stages/', ['description' => 'Totals']);
+        $stageId = $this->assertJsonResponseOK()['data']['id'];
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['event_id' => $eventId, 'stage_id' => $stageId] + $this->_validCreateData());
+        $newId = $this->assertJsonResponseOK()['data']['id'];
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->skipNextRequestInSwagger();
+        $this->delete($this->_getEndpoint() . $newId);
+
+        $this->assertResponse204NoContent();
+    }
+
+    public function testAddNew_managerCannotLinkAnEventTheyDoNotManage()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), $this->_validCreateData());
+
+        $this->assertException('Forbidden', 403);
+        $this->assertSame(1, RankingsTable::load()->find()->count());
+    }
+
+    public function testAddNew_managerCannotLinkAStageOfAnotherEvent()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+        $rankingEvent = EventDomain::of(EventsFixture::EVENT_TOMORROW_RANKING);
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, $rankingEvent);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['stage_id' => Stage::FIRST_STAGE] + $this->_validCreateData());
+
+        $this->assertExceptionMessage('The stage is not from this event', 403);
+        $this->assertSame(1, RankingsTable::load()->find()->count());
+    }
+
+    public function testEdit_coordinatorCannotRepointTheRankingAtAnotherEvent()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::of(RankingsTable::FIRST_RANKING));
+
+        $this->skipNextRequestInSwagger();
+        $this->patch($this->_getEndpoint() . RankingsTable::FIRST_RANKING, [
+            'event_id' => Event::FIRST_EVENT,
+            'stage_id' => Stage::FIRST_STAGE,
+        ]);
+
+        $this->assertException('Forbidden', 403);
+        $stored = RankingsTable::load()->get(RankingsTable::FIRST_RANKING);
+        $this->assertSame(EventsFixture::EVENT_TOMORROW_RANKING, $stored->getEventId());
+        $this->assertSame(StagesFixture::STAGE_RANKING, $stored->getStageId());
+    }
+
+    public function testEdit_clearingTheStageIsAValidationErrorNotACrash()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->patch($this->_getEndpoint() . RankingsTable::FIRST_RANKING, ['stage_id' => null]);
+
+        $this->assertResponseCode(400);
+        $this->assertSame(StagesFixture::STAGE_RANKING, RankingsTable::load()->get(RankingsTable::FIRST_RANKING)->getStageId());
+    }
+
+    public function testEdit_coordinatorEditsTheRankingWhenItsEventAndStageStayTheSame()
+    {
+        $this->_assignToNonAdmin(RankingsRole::RANKING_COORDINATOR, RankingDomain::of(RankingsTable::FIRST_RANKING));
+
+        $this->skipNextRequestInSwagger();
+        $this->patch($this->_getEndpoint() . RankingsTable::FIRST_RANKING, [
+            'title' => 'Renamed by its coordinator',
+            'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
+            'stage_id' => StagesFixture::STAGE_RANKING,
+        ]);
+
+        $this->assertSame('Renamed by its coordinator', $this->assertJsonResponseOK()['data']['title']);
+    }
+
+    public function testEdit_managerOfOneRankingCannotEditAnother()
+    {
+        $this->_insertRankingCreatedAt(self::OTHER_RANKING, '2026-01-01 10:00:00');
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::of(RankingsTable::FIRST_RANKING));
+
+        $this->skipNextRequestInSwagger();
+        $this->patch($this->_getEndpoint() . self::OTHER_RANKING, ['title' => 'Not mine']);
+
+        $this->assertException('Forbidden', 403);
+    }
+
+    private function _assignToNonAdmin(string $role, Domain $domain): void
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, $role, $domain, false);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
     }
 }

@@ -5,12 +5,15 @@ declare(strict_types = 1);
 namespace Rankings\Model\Table;
 
 use App\Lib\Exception\RankingStageException;
+use App\Lib\Rbac\DomainReach;
 use App\Model\Table\AppTable;
 use Cake\Cache\Cache;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\InternalErrorException;
 use Cake\ORM\Behavior\TimestampBehavior;
+use Cake\ORM\RulesChecker;
+use Cake\ORM\Query\SelectQuery;
 use Cake\Validation\Validator;
 use Rankings\Lib\RankingUploadConfigChecker;
 use Rankings\Lib\ScoringAlgorithms\SimpleScoreCalculator;
@@ -55,6 +58,25 @@ class RankingsTable extends AppTable
         if ($ranking->isNew()) {
             $ranking->set('included_class_names', $ranking->getIncludedClassNames());
         }
+    }
+
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add(
+            fn (Ranking $ranking) => !$ranking->isDirty('stage_id') || !$this->_otherRankingHoldsTheStageOf($ranking),
+            'oneRankingPerStage',
+            ['errorField' => 'stage_id', 'message' => 'The stage already holds another ranking']
+        );
+        return $rules;
+    }
+
+    private function _otherRankingHoldsTheStageOf(Ranking $ranking): bool
+    {
+        $query = $this->find()->where([$this->aliasField('stage_id') => $ranking->stage_id]);
+        if (!$ranking->isNew()) {
+            $query->where([$this->aliasField('id') . ' !=' => $ranking->id]);
+        }
+        return $query->count() > 0;
     }
 
     public function validationDefault(Validator $validator): Validator
@@ -153,6 +175,15 @@ class RankingsTable extends AppTable
     private function _getCacheKey(string $rankingId): string
     {
         return '_getRankingSettings_' . $rankingId;
+    }
+
+    public function findWithin(DomainReach $reach): SelectQuery
+    {
+        $query = $this->find();
+        if (!$reach->coversEveryDomain) {
+            $query->where([$this->aliasField('id') . ' IN' => $reach->assignedIds]);
+        }
+        return $query;
     }
 
     public function getCached(string $rankingId): Ranking

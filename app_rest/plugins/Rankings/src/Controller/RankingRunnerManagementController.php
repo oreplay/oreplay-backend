@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace Rankings\Controller;
 
-use App\Model\Table\UsersTable;
+use App\Lib\Rbac\Access\Granted;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\ForbiddenException;
 use Rankings\Model\Table\RankingsTable;
@@ -18,24 +18,21 @@ use Results\Model\Table\StageOrdersTable;
 class RankingRunnerManagementController extends ApiController
 {
     private RankingsTable $Rankings;
-    private UsersTable $Users;
     private StageOrdersTable $StageOrders;
 
     public function initialize(): void
     {
         parent::initialize();
         $this->Rankings = RankingsTable::load();
-        $this->Users = UsersTable::load();
         $this->StageOrders = StageOrdersTable::load();
     }
 
+    #[Granted(RankingsTable::AUTHORIZATION_OBJECT, 'rankingID')]
     protected function addNew($data)
     {
         $rankingId = $this->request->getParam('rankingID');
         $eventId = $this->request->getParam('eventID');
         $stageId = $this->request->getParam('stageID');
-
-        $this->Users->getManagerOrFail($this->OAuthServer->getUserID());
 
         if (
             !isset($data['runner_id'])

@@ -5,8 +5,11 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
+use App\Test\Fixture\OauthAccessTokensFixture;
+use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
-use Rankings\Controller\RankingComputeClassController;
+use Rankings\Lib\Rbac\Access\InternalRankingSecret;
 use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingsFixture;
 use Results\Lib\Consts\StatusCode;
@@ -47,6 +50,9 @@ class RankingComputeClassWithTeamsControllerTest extends ApiCommonErrorsTest
         ResultTypesFixture::LOAD,
         RankingsFixture::LOAD,
         StageOrdersFixture::LOAD,
+        OauthAccessTokensFixture::LOAD,
+        UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -99,7 +105,7 @@ class RankingComputeClassWithTeamsControllerTest extends ApiCommonErrorsTest
         StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
         $this->_storeTeamWithMembers();
 
-        $this->post($this->_getEndpoint(), ['secret' => RankingComputeClassController::getSecret()]);
+        $this->post($this->_getEndpoint(), [InternalRankingSecret::FIELD => InternalRankingSecret::value()]);
 
         $this->assertJsonResponseOK();
         $this->assertContains('Parella alfa (María García, Juan López)', $this->_rankedNames());

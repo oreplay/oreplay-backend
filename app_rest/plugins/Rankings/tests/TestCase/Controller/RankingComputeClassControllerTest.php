@@ -5,8 +5,11 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
+use App\Test\Fixture\OauthAccessTokensFixture;
+use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
-use Rankings\Controller\RankingComputeClassController;
+use Rankings\Lib\Rbac\Access\InternalRankingSecret;
 use Rankings\Lib\ScoringAlgorithms\ScoringAlgorithm;
 use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingsFixture;
@@ -17,6 +20,7 @@ use Results\Model\Entity\Event;
 use Results\Model\Entity\ResultType;
 use Results\Model\Entity\Stage;
 use Results\Model\Entity\StageOrder;
+use Results\Model\Table\EventsTable;
 use Results\Model\Table\RunnerResultsTable;
 use Results\Model\Table\StageOrdersTable;
 use Results\Test\Fixture\ClassesFixture;
@@ -32,6 +36,8 @@ use Results\Test\Fixture\StagesFixture;
 
 class RankingComputeClassControllerTest extends ApiCommonErrorsTest
 {
+    use RankingManagersTrait;
+
     protected array $fixtures = [
         EventsFixture::LOAD,
         StagesFixture::LOAD,
@@ -47,6 +53,9 @@ class RankingComputeClassControllerTest extends ApiCommonErrorsTest
         ResultTypesFixture::LOAD,
         RankingsFixture::LOAD,
         StageOrdersFixture::LOAD,
+        OauthAccessTokensFixture::LOAD,
+        UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -59,7 +68,7 @@ class RankingComputeClassControllerTest extends ApiCommonErrorsTest
     {
         StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
         $params = [
-            'secret' => RankingComputeClassController::getSecret(),
+            InternalRankingSecret::FIELD => InternalRankingSecret::value(),
         ];
         $this->post($this->_getEndpoint(), $params);
 
@@ -118,7 +127,7 @@ class RankingComputeClassControllerTest extends ApiCommonErrorsTest
         $this->_saveRankingStageOrder(2, Stage::FIRST_STAGE);
         $this->_saveRankingStageOrder(3, StagesFixture::STAGE_RAID);
 
-        $this->post($this->_getEndpoint(), ['secret' => RankingComputeClassController::getSecret()]);
+        $this->post($this->_getEndpoint(), [InternalRankingSecret::FIELD => InternalRankingSecret::value()]);
 
         $bodyDecoded = $this->assertJsonResponseOK();
         $parts = $bodyDecoded['data']['runners'][0]['overalls']['parts'];
@@ -130,7 +139,7 @@ class RankingComputeClassControllerTest extends ApiCommonErrorsTest
     {
         $this->skipNextRequestInSwagger();
         StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
-        $params = ['secret' => RankingComputeClassController::getSecret()];
+        $params = [InternalRankingSecret::FIELD => InternalRankingSecret::value()];
         $this->post($this->_getEndpoint(), $params);
         $this->assertJsonResponseOK();
 
@@ -139,6 +148,77 @@ class RankingComputeClassControllerTest extends ApiCommonErrorsTest
 
         $this->assertJsonResponseOK();
         $this->assertEquals([1], $this->_storedComputedStageOrders());
+    }
+
+    public function testAddNew_signedInManagerOfTheRankingComputesTheClass()
+    {
+        StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['secret' => 'auth']);
+
+        $bodyDecoded = $this->assertJsonResponseOK();
+        $this->assertEquals('M Elite', $bodyDecoded['data']['long_name']);
+        $this->assertEquals([1], $this->_storedComputedStageOrders());
+    }
+
+    public function testAddNew_signedInManagerOfAnotherRankingIsForbidden()
+    {
+        $this->_signInAsManagerOfRanking($this->_insertAnotherRanking());
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['secret' => 'auth']);
+
+        $this->assertException('Forbidden', 403);
+        $this->assertEquals([], $this->_storedComputedStageOrders());
+    }
+
+    public function testAddNew_signedInManagerCannotComputeFromAHiddenEventTheyCannotRead()
+    {
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => Event::FIRST_EVENT]);
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['secret' => 'auth']);
+
+        $this->assertException('Forbidden', 403);
+        $this->assertEquals([], $this->_storedComputedStageOrders());
+    }
+
+    public function testAddNew_internalCallComputesFromAHiddenEvent()
+    {
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => Event::FIRST_EVENT]);
+        StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), [InternalRankingSecret::FIELD => InternalRankingSecret::value()]);
+
+        $this->assertEquals('M Elite', $this->assertJsonResponseOK()['data']['long_name']);
+    }
+
+    public function testAddNew_internalCallWithoutASessionComputesTheClass()
+    {
+        StageOrdersTable::load()->deleteCache(StagesFixture::STAGE_RANKING);
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), [InternalRankingSecret::FIELD => InternalRankingSecret::value()]);
+
+        $bodyDecoded = $this->assertJsonResponseOK();
+        $this->assertEquals('M Elite', $bodyDecoded['data']['long_name']);
+    }
+
+    public function testAddNew_withoutSecretNorSessionIsRefused()
+    {
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['secret' => 'not-the-internal-secret']);
+
+        $this->assertException('Unauthorized', 401);
+        $this->assertEquals([], $this->_storedComputedStageOrders());
     }
 
     private function _saveRankingStageOrder(int $stageOrder, string $originalStageId): void

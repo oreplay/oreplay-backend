@@ -5,14 +5,21 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Domain;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
+use Rankings\Lib\Rbac\RankingDomain;
+use Rankings\Lib\Rbac\RankingsRole;
 use Rankings\Lib\ScoringAlgorithms\SimpleScoreCalculator;
 use Rankings\Model\Entity\Ranking;
 use Rankings\Model\Table\RankingOrganizersTable;
 use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingsFixture;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Runner;
 use Results\Model\Entity\Stage;
@@ -32,6 +39,7 @@ class RankingOrganizersControllerTest extends ApiCommonErrorsTest
         FederationsFixture::LOAD,
         UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
@@ -214,6 +222,57 @@ class RankingOrganizersControllerTest extends ApiCommonErrorsTest
         $this->post($this->_getEndpoint(), ['first_name' => 'Ada', 'last_name' => 'Lovelace']);
 
         $this->assertResponseCode(403);
+    }
+
+    public function testGetList_eventManagerOfTheEventListsOrganizers()
+    {
+        $this->_signInWithRole(ResultsRole::EVENT_MANAGER, EventDomain::of(Event::FIRST_EVENT));
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertJsonResponseOK();
+    }
+
+    public function testAddNew_managerOfTheRankingCreatesOrganizer()
+    {
+        $this->_signInWithRole(RankingsRole::RANKING_MANAGER, RankingDomain::of(self::RANKING_ID));
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['first_name' => 'Ada', 'last_name' => 'Lovelace']);
+
+        $this->assertEquals('Ada', $this->assertJsonResponseOK()['data']['first_name']);
+    }
+
+    public function testGetList_coordinatorOfTheRankingListsOrganizers()
+    {
+        $this->_signInWithRole(RankingsRole::RANKING_COORDINATOR, RankingDomain::of(self::RANKING_ID));
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertJsonResponseOK();
+    }
+
+    public function testAddNew_coordinatorOfTheRankingCannotCreate()
+    {
+        $this->_signInWithRole(RankingsRole::RANKING_COORDINATOR, RankingDomain::of(self::RANKING_ID));
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['first_name' => 'Ada', 'last_name' => 'Lovelace']);
+
+        $this->assertResponseCode(403);
+    }
+
+    public function testGetList_managerOfAnotherRankingIsRefused()
+    {
+        $this->_signInWithRole(RankingsRole::RANKING_MANAGER, RankingDomain::of(RankingsTable::FIRST_RANKING));
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertResponseCode(403);
+    }
+
+    private function _signInWithRole(string $role, Domain $domain): void
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, $role, $domain, false);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
     }
 
     private function _seedOrganizer(string $firstName, string $lastName): string

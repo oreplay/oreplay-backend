@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Rankings\Test\Model\Table;
 
 use Cake\TestSuite\TestCase;
+use Cake\Utility\Text;
 use Rankings\Lib\ScoringAlgorithms\SimpleScoreCalculator;
 use Rankings\Model\Entity\Ranking;
 use Rankings\Model\Table\RankingsTable;
@@ -161,5 +162,60 @@ class RankingsTableTest extends TestCase
         $this->Rankings->saveOrFail($ranking);
         $this->Rankings->deleteCache($ranking->id);
         return $ranking->id;
+    }
+
+    public function testSave_refusesASecondRankingOnAStage(): void
+    {
+        $second = $this->_newRankingOn(EventsFixture::EVENT_TOMORROW_RANKING, StagesFixture::STAGE_RANKING);
+
+        $this->assertFalse($this->Rankings->save($second));
+        $this->assertArrayHasKey('stage_id', $second->getErrors());
+    }
+
+    public function testSave_refusesMovingARankingOntoTheStageOfAnother(): void
+    {
+        $second = $this->_newRankingOn(EventsFixture::FIRST_RAID, StagesFixture::STAGE_RAID);
+        $this->Rankings->saveOrFail($second);
+
+        $second = $this->Rankings->patchEntity($second, [
+            'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
+            'stage_id' => StagesFixture::STAGE_RANKING,
+        ]);
+
+        $this->assertFalse($this->Rankings->save($second));
+    }
+
+    public function testSave_letsARankingUseTheStageOfADeletedOne(): void
+    {
+        $this->Rankings->softDelete(RankingsTable::FIRST_RANKING);
+        $second = $this->_newRankingOn(EventsFixture::EVENT_TOMORROW_RANKING, StagesFixture::STAGE_RANKING);
+
+        $this->assertNotFalse($this->Rankings->save($second));
+    }
+
+    private function _newRankingOn(string $eventId, string $stageId): Ranking
+    {
+        $ranking = $this->Rankings->newEntity([
+            'scoring_algorithm' => SimpleScoreCalculator::class,
+            'event_id' => $eventId,
+            'stage_id' => $stageId,
+            'title' => 'Another ranking',
+            'max_points' => 100,
+            'round_precision' => 0,
+        ]);
+        $ranking->id = Text::uuid();
+        return $ranking;
+    }
+
+    public function testSave_keepsSavingARankingThatAlreadySharesItsStage(): void
+    {
+        $second = $this->_newRankingOn(EventsFixture::FIRST_RAID, StagesFixture::STAGE_RAID);
+        $this->Rankings->saveOrFail($second);
+        $this->Rankings->updateAll(['stage_id' => StagesFixture::STAGE_RANKING], ['id' => $second->id]);
+        $second = $this->Rankings->get($second->id);
+
+        $second = $this->Rankings->patchEntity($second, ['title' => 'Renamed']);
+
+        $this->assertNotFalse($this->Rankings->save($second));
     }
 }

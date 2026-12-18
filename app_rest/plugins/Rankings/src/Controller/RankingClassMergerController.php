@@ -4,7 +4,8 @@ declare(strict_types = 1);
 
 namespace Rankings\Controller;
 
-use Cake\Http\Exception\ForbiddenException;
+use App\Lib\Rbac\Access\Granted;
+use App\Lib\Rbac\Action;
 use Cake\Http\Exception\NotFoundException;
 use Rankings\Model\Table\RankingsTable;
 use Results\Controller\ApiController;
@@ -27,12 +28,10 @@ class RankingClassMergerController extends ApiController
         $this->Runners = RunnersTable::load();
     }
 
+    #[Granted(RankingsTable::AUTHORIZATION_OBJECT, 'rankingID', Action::FULL)]
     protected function getList()
     {
         // this can result in copying one runner from one class to another where he participated, but not the target
-        if (!$this->OAuthServer->isManagerUser()) {
-            throw new ForbiddenException('Only manager users can manage rankings.');
-        }
         $fromShortName = $this->getRequest()->getQuery('from_class');
         $toShortName = $this->getRequest()->getQuery('to_class');
         $rk = $this->Rankings->getCached($this->request->getParam('rankingID'));

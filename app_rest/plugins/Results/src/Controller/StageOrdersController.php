@@ -4,8 +4,10 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\AnyOf;
 use App\Lib\Rbac\Access\Granted;
 use Cake\Http\Exception\ForbiddenException;
+use Rankings\Lib\Rbac\Access\GrantedOnRankingOfStage;
 use Results\Model\Entity\StageOrder;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\StagesTable;
@@ -15,7 +17,7 @@ use Results\Model\Table\StagesTable;
  */
 class StageOrdersController extends ApiController
 {
-    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function getList()
     {
         $eventId = $this->_getRouteEvent()->id;
@@ -31,7 +33,7 @@ class StageOrdersController extends ApiController
             ->toList();
     }
 
-    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function addNew($data)
     {
         $eventId = $this->_getRouteEvent()->id;
@@ -42,7 +44,7 @@ class StageOrdersController extends ApiController
         $this->return = $this->StageOrders->get($stageOrder->id)->toArrayManagement();
     }
 
-    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function edit($id, $data)
     {
         $eventId = $this->_getRouteEvent()->id;
@@ -61,7 +63,7 @@ class StageOrdersController extends ApiController
         $this->return = $this->StageOrders->get($saved->id)->toArrayManagement();
     }
 
-    #[Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID')]
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function delete($id)
     {
         $eventId = $this->_getRouteEvent()->id;
