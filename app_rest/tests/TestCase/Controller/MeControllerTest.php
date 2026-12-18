@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\OauthClientsFixture;
 use App\Test\Fixture\UsersFixture;
@@ -14,7 +15,8 @@ class MeControllerTest extends ApiCommonErrorsTest
     public array $fixtures = [
         OauthClientsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
-        UsersFixture::LOAD
+        UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -56,12 +58,12 @@ class MeControllerTest extends ApiCommonErrorsTest
         $this->assertEquals($expectedHeaders, $headers);
     }
 
-    public function testGetList_nonAdmin_scopeComesFromResultsPlugin()
+    public function testGetList_nonAdmin_hasEmptyScope()
     {
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
         $this->get(ApiController::ROUTE_PREFIX . '/me');
 
         $bodyDecoded = $this->assertJsonResponseOK();
-        $this->assertEquals('results:*', $bodyDecoded['data']['scope']);
+        $this->assertSame('', $bodyDecoded['data']['scope']);
     }
 }

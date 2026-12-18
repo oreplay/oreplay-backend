@@ -8,6 +8,7 @@ use App\Lib\ConnectedDatabase;
 use App\Lib\Consts\CacheGrp;
 use App\Lib\Database\DatabaseCreator;
 use App\Lib\I18n\LegacyI18n;
+use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
@@ -30,6 +31,7 @@ class PingController extends ApiController
         return [];
     }
 
+    #[PublicAccess]
     protected function getData($id)
     {
         if ($id >= 400 && $id < 600) {

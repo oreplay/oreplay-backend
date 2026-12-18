@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Controller;
 
 use App\Lib\Emails\ResetPassword;
+use App\Lib\Rbac\Access\PublicAccess;
 use App\Lib\ResetPasswordCode;
 use App\Model\Table\UsersTable;
 use Cake\Http\Exception\BadRequestException;
@@ -24,6 +25,7 @@ class ResetPasswordController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     protected function addNew($data)
     {
         $emailAddress = $data['email'] ?? null;
@@ -38,6 +40,7 @@ class ResetPasswordController extends ApiController
         $this->return = false;
     }
 
+    #[PublicAccess]
     protected function edit($id, $data)
     {
         $code = $id;

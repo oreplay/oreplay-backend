@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Controller;
 
+use App\Lib\Rbac\Access\SignedIn;
 use App\Model\Entity\User;
 use App\Model\Table\UsersTable;
 use RestApi\Lib\Helpers\CookieHelper;
@@ -30,6 +31,7 @@ class MeController extends ApiController
         return $_cookieHelper->readApi2Remember($this->getRequest());
     }
 
+    #[SignedIn]
     protected function getList()
     {
         $userID = $this->OAuthServer->getUserID();

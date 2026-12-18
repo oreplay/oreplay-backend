@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Model\Entity;
 
-use App\Lib\Rbac\ScopeRegistry;
+use App\Lib\Rbac\Authorizer;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
 use RestApi\Model\Entity\RestApiEntity;
 use function Cake\I18n\__;
@@ -19,6 +19,8 @@ use function Cake\I18n\__;
  */
 class User extends RestApiEntity
 {
+    private const string SUPERADMIN_SCOPE = '*';
+
     public function __construct(array $properties = [], array $options = [])
     {
         parent::__construct($properties, $options);
@@ -47,10 +49,8 @@ class User extends RestApiEntity
 
     protected function _getScope(): string
     {
-        if ($this->isManager()) {
-            return '*';
-        }
-        return ScopeRegistry::instance()->assemble($this);
+        $isSuperadmin = $this->id !== null && (new Authorizer())->isSuperadmin((string)$this->id);
+        return $isSuperadmin ? self::SUPERADMIN_SCOPE : '';
     }
 
     protected function _setPassword($password)

@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Controller;
 
 use App\Lib\ProxyFront\FrontUtil;
+use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Http\Exception\NotFoundException;
 use Results\Model\Table\ClubsTable;
 use Results\Model\Table\EventsTable;
@@ -16,11 +17,13 @@ class ProxyFrontendController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         $this->_renderIndex('/');
     }
 
+    #[PublicAccess]
     protected function getData($id)
     {
         $this->_renderIndex('/' . $id);

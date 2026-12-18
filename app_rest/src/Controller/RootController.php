@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Lib\FullBaseUrl;
 use App\Lib\I18n\LegacyI18n;
+use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Cache\Cache;
 use Cake\Routing\Router;
 
@@ -21,6 +22,7 @@ class RootController extends ApiController
         return [];
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         Cache::write('testingCachePing', 'hello-cache-ping');

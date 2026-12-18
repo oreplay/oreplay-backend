@@ -3,7 +3,10 @@
 declare(strict_types = 1);
 
 use App\Lib\Consts\SeedIds;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
 use App\Model\Table\AppTable;
+use Cake\Utility\Text;
 use Migrations\BaseSeed;
 
 class UsersSeed extends BaseSeed
@@ -39,6 +42,22 @@ class UsersSeed extends BaseSeed
         $table = $this->table(AppTable::TABLE_PREFIX . 'users');
         if ($table->getAdapter()->fetchAll('SELECT * from ' . $table->getName() . ' LIMIT 1') === []) {
             $table->insert($data)->save();
+            $this->_assignSuperadmin(SeedIds::USER_ADMIN_ID, $now);
         }
+    }
+
+    private function _assignSuperadmin(string $userId, string $now): void
+    {
+        $global = Domain::global();
+        $this->table(AppTable::TABLE_PREFIX . 'assignments')->insert([
+            'id' => Text::uuid(),
+            'user_id' => $userId,
+            'role' => CoreRole::SUPERADMIN,
+            'domain_type' => $global->type,
+            'domain_id' => $global->id,
+            'subtree' => true,
+            'created' => $now,
+            'modified' => $now,
+        ])->save();
     }
 }

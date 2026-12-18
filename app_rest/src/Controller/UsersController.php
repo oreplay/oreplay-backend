@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Controller;
 
 use App\Lib\Emails\VerifyEmail;
+use App\Lib\Rbac\Access\PublicAccess;
 use App\Lib\Validator\ValidationException;
 use App\Model\Entity\User;
 use App\Model\Table\UsersTable;
@@ -24,6 +25,7 @@ class UsersController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     protected function addNew($data)
     {
         /** @var User $user */
