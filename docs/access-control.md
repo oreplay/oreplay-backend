@@ -196,7 +196,7 @@ in `whatItChecks` what the handler checks. Current uses:
 | `ResultsByClassController::getList`        | the same as `ResultsController::getList`                                        |
 | `UploadsController::addNew`                | the event token                                                                 |
 | `UploadsV2Controller::addNew`              | the event token, or `events:f` on the event                                     |
-| `CpiServerController::addNew` (RadioRelay) | `CheckMinimumEventUser` checks the event token inside the payload               |
+| `CpiServerController::addNew` (RadioRelay) | the event token in the payload, and that the stage belongs to its event         |
 
 Inside the handler, use `$this->authorizer()` (`ApiController::authorizer()`), e.g.
 `$this->authorizer()->authorize($userId, RankingDomain::of($ranking->id), RankingsTable::AUTHORIZATION_OBJECT, Action::FULL)`,

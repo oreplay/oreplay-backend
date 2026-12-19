@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace RadioRelay\Lib\Cpi;
 
+use Cake\Http\Exception\BadRequestException;
 use Cake\Log\LogTrait;
 use Psr\Log\LogLevel;
 use Results\Lib\ExistingResultsIndex;
@@ -13,6 +14,8 @@ use Results\Model\Entity\Runner;
 use Results\Model\Entity\Split;
 use Results\Model\Table\RunnersTable;
 use Results\Model\Table\SplitsTable;
+use Results\Model\Table\StagesTable;
+use Results\Model\Table\TokensTable;
 
 class ProcessPunches
 {
@@ -22,6 +25,8 @@ class ProcessPunches
     private ExistingResultsIndex $existingResults;
     private RunnersTable $Runners;
     private SplitsTable $Splits;
+    private TokensTable $Tokens;
+    private StagesTable $Stages;
     private ?ControlChangedPublisher $controlChanged = null;
 
     public function __construct(PayloadParser $data)
@@ -39,6 +44,18 @@ class ProcessPunches
         return $this;
     }
 
+    public function setTokensTable(TokensTable $table): self
+    {
+        $this->Tokens = $table;
+        return $this;
+    }
+
+    public function setStagesTable(StagesTable $table): self
+    {
+        $this->Stages = $table;
+        return $this;
+    }
+
     public function setControlChangedPublisher(ControlChangedPublisher $publisher): self
     {
         $this->controlChanged = $publisher;
@@ -47,6 +64,7 @@ class ProcessPunches
 
     public function process(): array
     {
+        $this->_assertStationMayWriteIntoTheStage();
         $this->_indexStoredControls();
         $punchAmount = 0;
         $stations = [];
@@ -69,6 +87,18 @@ class ProcessPunches
         );
         $lastId = '1'; // must be numeric
         return ['OK', '' . $punchAmount, $lastId];
+    }
+
+    private function _assertStationMayWriteIntoTheStage(): void
+    {
+        $eventId = $this->data->getEventId();
+        if (!$this->Tokens->isValidEventToken($eventId, $this->data->getSecret())) {
+            throw new BadRequestException('Invalid event token');
+        }
+        $stageId = $this->data->getStageId();
+        if (!$this->Stages->exists([$this->Stages->aliasField('id') => $stageId, 'event_id' => $eventId])) {
+            throw new BadRequestException('The stage is not from this event');
+        }
     }
 
     // without this the index starts empty on every request, so a station already stored by an

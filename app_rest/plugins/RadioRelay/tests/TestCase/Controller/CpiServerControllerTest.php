@@ -6,6 +6,7 @@ namespace RadioRelay\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
 use Cake\I18n\FrozenTime;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RadioRelay\Lib\Cpi\Consts\PunchType;
 use RestApi\TestSuite\ApiCommonErrorsTest;
 use Results\Model\Entity\ClassEntity;
@@ -266,11 +267,34 @@ class CpiServerControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(1, $storedPunches);
     }
 
-    private function _punchAtStation31(): array
+    public static function refusedCredentials(): array
     {
         return [
+            'a token that does not exist' => [Stage::FIRST_STAGE, Event::FIRST_EVENT . 'zzzzzz'],
+            'an expired token' => [Stage::FIRST_STAGE, Event::FIRST_EVENT . TokensFixture::EXPIRED_TOKEN],
+            'the token of another event' => [StagesFixture::STAGE_RAID, EventsFixture::FIRST_RAID . TokensFixture::FIRST_TOKEN],
+            'a stage of another event' => [StagesFixture::STAGE_RAID, Event::FIRST_EVENT . TokensFixture::FIRST_TOKEN],
+        ];
+    }
+
+    #[DataProvider('refusedCredentials')]
+    public function testAddNew_shouldStoreNoPunchWithoutAValidTokenForTheStage(string $stageId, string $password)
+    {
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), $this->_punchAtStation31($stageId, $password));
+
+        $this->assertSame('KO - Error: ', substr($this->assertJsonResponseOK()['data'][0], 0, 12));
+        $this->assertSame(0, SplitsTable::load()->find()->where(['station' => '31', 'is_intermediate' => true])->count());
+        $this->assertSame(0, ControlsTable::load()->find()->where(['station' => '31', 'is_intermediate' => true])->count());
+    }
+
+    private function _punchAtStation31(
+        string $stageId = Stage::FIRST_STAGE,
+        string $password = Event::FIRST_EVENT . TokensFixture::FIRST_TOKEN
+    ): array {
+        return [
             'order' => 'ProcessPunches',
-            'data' => [Stage::FIRST_STAGE, Event::FIRST_EVENT . TokensFixture::FIRST_TOKEN, '+01:00'],
+            'data' => [$stageId, $password, '+01:00'],
             'punches' => [[
                 'date' => '2025-03-08',
                 'raw' => '02d30d80160f85d41b01013c1e7400019db903',

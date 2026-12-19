@@ -14,6 +14,8 @@ use Results\Lib\Publish\WatchedControls;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Stage;
 use Results\Model\Table\RunnersTable;
+use Results\Model\Table\StagesTable;
+use Results\Model\Table\TokensTable;
 use Results\Test\Fixture\ClassesFixture;
 use Results\Test\Fixture\ControlTypesFixture;
 use Results\Test\Fixture\EventsFixture;
@@ -80,7 +82,10 @@ class ProcessPunchesTest extends TestCase
             'data' => [Stage::FIRST_STAGE, Event::FIRST_EVENT . TokensFixture::FIRST_TOKEN, '+01:00'],
             'punches' => $punches,
         ];
-        $processor = (new ProcessPunches(new PayloadParser($payload)))->setRunnersTable(RunnersTable::load());
+        $processor = (new ProcessPunches(new PayloadParser($payload)))
+            ->setRunnersTable(RunnersTable::load())
+            ->setTokensTable(TokensTable::load())
+            ->setStagesTable(StagesTable::load());
         if ($channel) {
             $processor->setControlChangedPublisher(new ControlChangedPublisher($channel, new WatchedControls()));
         }
