@@ -25,12 +25,6 @@
                     "type": "string",
                     "example": "Last"
                 }
-            ],
-            "scope": [
-                {
-                    "type": "string",
-                    "example": "results:*"
-                }
             ]
         },
         "description": "Entity User"
