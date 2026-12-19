@@ -6,11 +6,14 @@ namespace App\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
 use App\Lib\Emails\EmailBase;
+use App\Lib\Rbac\Authorizer;
 use App\Model\Table\UsersTable;
+use App\Test\Fixture\AssignmentsFixture;
 
 class ValidateTokensControllerTest extends ApiCommonErrorsTest
 {
     protected array $fixtures = [
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -37,6 +40,8 @@ class ValidateTokensControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(EmailBase::SKIP_SEND_EMAIL_ADDRESS, $userDb['email']);
         $this->assertFalse($userDb->is_admin);
         $this->assertFalse($userDb->is_super);
+        $this->assertSame(['events:f'], (new Authorizer())->permissionsOutsideResources($return['id']),
+            'every new user may create events');
         $this->assertStringStartsWith('$2y$10$QPW5', $userDb->password);
     }
 }

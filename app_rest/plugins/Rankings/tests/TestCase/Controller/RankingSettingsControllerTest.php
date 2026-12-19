@@ -449,6 +449,7 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
     public function testAddNew_managerCreatesTheEventStageAndRankingAsTheFrontendDoes()
     {
         $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection());
 
         $this->skipNextRequestInSwagger();
         $this->post(ApiController::ROUTE_PREFIX . '/events/', [

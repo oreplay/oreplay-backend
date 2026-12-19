@@ -8,7 +8,7 @@ use App\Lib\FullBaseUrl;
 use App\Lib\Rbac\Access\AccessRequest;
 use App\Lib\Rbac\Access\ChecksAccessItself;
 use App\Lib\Rbac\Access\Granted;
-use App\Lib\Rbac\Access\SignedIn;
+use App\Lib\Rbac\Access\GrantedOnCollection;
 use App\Lib\Rbac\Action;
 use App\Lib\Validator\ValidationException;
 use App\Model\Table\AssignmentsTable;
@@ -82,7 +82,7 @@ class EventsController extends ApiController
         return str_starts_with($this->getRequest()->getHeaderLine('User-Agent'), self::DESKTOP_CLIENT_USER_AGENT);
     }
 
-    #[SignedIn]
+    #[GrantedOnCollection(EventsTable::AUTHORIZATION_OBJECT)]
     protected function addNew($data)
     {
         $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();

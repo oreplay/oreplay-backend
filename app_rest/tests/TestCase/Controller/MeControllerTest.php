@@ -88,6 +88,17 @@ class MeControllerTest extends ApiCommonErrorsTest
         $this->assertSame([], $this->assertJsonResponseOK()['data']['permissions']);
     }
 
+    public function testGetList_eventManagerOnTheEventCollection_canCreateEvents()
+    {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection());
+
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->skipNextRequestInSwagger();
+        $this->get(ApiController::ROUTE_PREFIX . '/me');
+
+        $this->assertSame(['events:f'], $this->assertJsonResponseOK()['data']['permissions']);
+    }
+
     public function testGetList_rankingManager_canDoEverythingWithRankings()
     {
         $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());

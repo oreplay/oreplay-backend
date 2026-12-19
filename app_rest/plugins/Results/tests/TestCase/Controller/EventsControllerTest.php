@@ -677,6 +677,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
 
     public function testAddNew_makesTheCreatorItsEventManager()
     {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection(), false);
         $this->skipNextRequestInSwagger();
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
         $data = [
@@ -698,8 +699,25 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertTrue($isEventManager, 'whoever creates an event manages it');
     }
 
+    public function testAddNew_isRefusedWithoutEventsFullOnTheEventCollection()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $before = EventsTable::load()->find()->count();
+        $this->post($this->_getEndpoint(), [
+            'description' => 'Created without the role',
+            'initial_date' => '2024-03-26',
+            'final_date' => '2024-03-26',
+            'federation_id' => Federation::FEDO,
+        ]);
+
+        $this->assertResponseCode(403);
+        $this->assertSame($before, EventsTable::load()->find()->count());
+    }
+
     public function testAddNew_refusesTheIdOfAnExistingEvent()
     {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection(), false);
         $this->skipNextRequestInSwagger();
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
         $this->post($this->_getEndpoint(), [
@@ -723,6 +741,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
 
     public function testAddNew_refusesTheIdOfADeletedEvent()
     {
+        $this->_assignToNonAdmin(ResultsRole::EVENT_MANAGER, EventDomain::collection(), false);
         EventsTable::load()->softDelete(Event::FIRST_EVENT);
         $this->skipNextRequestInSwagger();
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);

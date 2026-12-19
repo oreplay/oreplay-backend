@@ -19,6 +19,9 @@ class RbacRegistry
     /** @var array<string, string> */
     private array $domainTypeByObject = [];
 
+    /** @var array<string, array{string, Domain}> */
+    private array $rolesOfNewUsers = [];
+
     private function __construct()
     {
     }
@@ -73,10 +76,24 @@ class RbacRegistry
             ?? throw new LogicException("$object is not registered with the domain type it is checked on");
     }
 
+    public function addRoleOfNewUsers(string $role, Domain $domain): void
+    {
+        $this->rolesOfNewUsers[$role . '@' . $domain] = [$role, $domain];
+    }
+
+    /**
+     * @return array{string, Domain}[]
+     */
+    public function rolesOfNewUsers(): array
+    {
+        return array_values($this->rolesOfNewUsers);
+    }
+
     public function clear(): void
     {
         $this->policyFiles = [];
         $this->ancestorContributors = [];
         $this->domainTypeByObject = [];
+        $this->rolesOfNewUsers = [];
     }
 }

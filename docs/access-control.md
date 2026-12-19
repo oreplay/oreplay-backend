@@ -31,18 +31,25 @@ There are three actions, each including the ones below it: `f` (full) includes `
 
 ## Roles
 
-| Role                  | Policy file (under `app_rest/`)           | Grants       | Usually held on                                                            |
-|-----------------------|-------------------------------------------|--------------|----------------------------------------------------------------------------|
-| `superadmin`          | `config/rbac/policy.csv`                  | `*:f`        | `*` with `subtree`                                                         |
-| `event_manager`       | `plugins/Results/config/rbac/policy.csv`  | `events:f`   | `event:{id}`, given to an event's creator                                  |
-| `ranking_manager`     | `plugins/Rankings/config/rbac/policy.csv` | `rankings:f` | `ranking:{id}`, given to a ranking's creator; `ranking` to create rankings |
-| `ranking_coordinator` | `plugins/Rankings/config/rbac/policy.csv` | `rankings:e` | `ranking:{id}`; `ranking` to see the management list                       |
+| Role                  | Policy file (under `app_rest/`)           | Grants       | Usually held on                                                             |
+|-----------------------|-------------------------------------------|--------------|-----------------------------------------------------------------------------|
+| `superadmin`          | `config/rbac/policy.csv`                  | `*:f`        | `*` with `subtree`                                                          |
+| `event_manager`       | `plugins/Results/config/rbac/policy.csv`  | `events:f`   | `event:{id}`, given to an event's creator; `event`, given to every new user |
+| `ranking_manager`     | `plugins/Rankings/config/rbac/policy.csv` | `rankings:f` | `ranking:{id}`, given to a ranking's creator; `ranking` to create rankings  |
+| `ranking_coordinator` | `plugins/Rankings/config/rbac/policy.csv` | `rankings:e` | `ranking:{id}`; `ranking` to see the management list                        |
 
 The role names are constants: `CoreRole::SUPERADMIN`, `ResultsRole::EVENT_MANAGER`,
 `RankingsRole::RANKING_MANAGER` and `RankingsRole::RANKING_COORDINATOR`.
 
 The `organizers` and `runners` objects are registered but granted by no plugin policy, so only `superadmin`
 reaches them through `*`.
+
+A plugin may give every new user a role with `RbacRegistry::addRoleOfNewUsers()`, which `UsersTable` assigns
+when it saves a new user. `Results` gives `event_manager` on `event`, so every new user may create events; a
+user without it may not. `GiveEveryAccountButSuperadminsTheEventCollection` gives the same role to every
+account that existed when the rule came in, except superadmins, who already hold `*:f`. Creating rankings needs
+`ranking_manager` on `ranking`, which a superadmin assigns as a row in `assignments`, since no endpoint assigns
+roles yet.
 
 ## How a request is checked
 
@@ -89,12 +96,11 @@ protected function getData($id) // StagesController, PingController, ...
 
 ### `SignedIn`
 
-Any signed-in user, nothing more. For actions on the user's own data or that create a resource the user will
-then own.
+Any signed-in user, nothing more. For actions on the user's own data, or that use no stored resource.
 
 ```php
 #[SignedIn]
-protected function addNew($data) // EventsController: the creator gets event_manager on the new event
+protected function getList() // MeController
 ```
 
 ### `Granted(object, idFrom, action)`
@@ -119,6 +125,7 @@ list resources. Organizers management also uses it on `edit` and `delete`, where
 (today only `superadmin`) may act on any organizer.
 
 ```php
+#[GrantedOnCollection(EventsTable::AUTHORIZATION_OBJECT)]                 // POST /events: events:f on event
 #[GrantedOnCollection(RankingsTable::AUTHORIZATION_OBJECT)]               // POST /rankings: rankings:f on ranking
 #[GrantedOnCollection(RankingsTable::AUTHORIZATION_OBJECT, Action::EDIT)] // the rankings management list
 ```
@@ -260,18 +267,21 @@ and `EventsTable::findPaginatedEvents()` uses `reach` for the hidden events and 
 
 `GET /me` returns `permissions`, a list of `object:action` strings from
 `Authorizer::permissionsOutsideResources()`: the grants of the roles the user holds on `*` and on collections,
-e.g. `*:f` for a superadmin or `rankings:f` for a `ranking_manager` on `ranking`. Roles held on single events
-or rankings are not listed: there is one per event or ranking, so they belong with each resource. The older
-`scope` field stays for clients that still read it: `*` for a superadmin, empty for everyone else.
+e.g. `*:f` for a superadmin, `events:f` for a user who may create events, or `rankings:f` for a
+`ranking_manager` on `ranking`. Roles held on single events or rankings are not listed: there is one per event
+or ranking, so they belong with each resource. The older `scope` field stays for clients that still read it:
+`*` for a superadmin, empty for everyone else.
 
 ## Linking a ranking to an event
 
 A ranking computes points into its event and stage, merges classes and removes runners there, so pointing a
 ranking at an event is a write into that event. Creating a ranking with an event and stage, or changing a
 ranking to another event and stage, needs `events:f` on that event as well as the ranking grant, and the stage
-must belong to the event (`RankingSettingsController::addNew` and `edit`). An edit that keeps the event and stage
-needs only the ranking role. A stage holds at most one ranking, since it shows one ranking's standings: saving a
-ranking onto a stage another ranking holds answers 400, so every lookup of a stage's ranking finds the same one.
+must belong to the event (`RankingSettingsController::addNew` and `edit`). An edit that keeps the event and
+stage needs only the ranking role. The frontend creates the ranking's own event and stage just before the
+ranking, so a `ranking_manager` who does that also needs `event_manager` on `event`. A stage holds at most one
+ranking, since it shows one ranking's standings: saving a ranking onto a stage another ranking holds answers
+400, so every lookup of a stage's ranking finds the same one.
 
 Computing a ranking reads the results of the event and stage in its route, which may belong to any organizer, so
 the stage must belong to that event and be live, and a hidden event needs `events:r` on it

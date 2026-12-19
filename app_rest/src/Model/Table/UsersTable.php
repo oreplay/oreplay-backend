@@ -5,9 +5,12 @@ declare(strict_types = 1);
 namespace App\Model\Table;
 
 use App\Lib\Consts\CacheGrp;
+use App\Lib\Rbac\RbacRegistry;
 use App\Model\Entity\User;
+use ArrayObject;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
 use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\UnauthorizedException;
 use Cake\ORM\Behavior\TimestampBehavior;
@@ -39,6 +42,16 @@ class UsersTable extends AppTable
         $res = parent::newEmptyEntity();
         $res->id = Text::uuid();
         return $res;
+    }
+
+    public function afterSave(EventInterface $event, EntityInterface $user, ArrayObject $options): void
+    {
+        if (!$user->isNew()) {
+            return;
+        }
+        foreach (RbacRegistry::instance()->rolesOfNewUsers() as [$role, $domain]) {
+            AssignmentsTable::load()->assign($user->id, $role, $domain, false);
+        }
     }
 
     public function getDependentUserIDs($uID): array
