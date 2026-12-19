@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
-use App\Model\Table\UsersTable;
+use App\Lib\Rbac\Access\GrantedOnCollection;
 use Results\Model\Entity\Organizer;
 use Results\Model\Table\OrganizersTable;
 
@@ -23,12 +23,7 @@ class OrganizersManagementController extends ApiController
         $this->Organizers = OrganizersTable::load();
     }
 
-    protected function beforeMain($id = null, $secondParam = null)
-    {
-        UsersTable::load()->getManagerOrFail($this->OAuthServer->getUserID());
-        return null;
-    }
-
+    #[GrantedOnCollection(OrganizersTable::AUTHORIZATION_OBJECT)]
     protected function addNew($data)
     {
         $organizer = $this->Organizers->patchFromNewWithUuid($data);
@@ -36,11 +31,13 @@ class OrganizersManagementController extends ApiController
         $this->Organizers->deleteMatcherCache();
     }
 
+    #[GrantedOnCollection(OrganizersTable::AUTHORIZATION_OBJECT)]
     public function getList()
     {
         $this->return = $this->Organizers->getOrganizers();
     }
 
+    #[GrantedOnCollection(OrganizersTable::AUTHORIZATION_OBJECT)]
     protected function edit($id, $data)
     {
         /** @var Organizer $organizer */
@@ -52,6 +49,7 @@ class OrganizersManagementController extends ApiController
         $this->return = $this->Organizers->get($saved->id);
     }
 
+    #[GrantedOnCollection(OrganizersTable::AUTHORIZATION_OBJECT)]
     protected function delete($id)
     {
         $organizer = $this->Organizers->get($id);

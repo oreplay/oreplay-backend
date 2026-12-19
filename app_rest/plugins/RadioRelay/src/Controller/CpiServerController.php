@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace RadioRelay\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Access\ChecksAccessItself;
 use Cake\Http\Exception\BadRequestException;
 use RadioRelay\Lib\Cpi\CheckMinimumEventUser;
 use RadioRelay\Lib\Cpi\PayloadParser;
@@ -14,6 +15,7 @@ use Results\Lib\Publish\NchanChannel;
 use Results\Lib\Publish\WatchedControls;
 use Results\Model\Table\EventsTable;
 use Results\Model\Table\RunnersTable;
+use Results\Model\Table\StagesTable;
 use Results\Model\Table\TokensTable;
 
 class CpiServerController extends ApiController
@@ -23,6 +25,7 @@ class CpiServerController extends ApiController
         return true;
     }
 
+    #[ChecksAccessItself('the event token in the payload, and that the stage belongs to its event')]
     protected function addNew($data)
     {
         $this->log('CpiServerController: [21] ' . json_encode($data));
@@ -30,7 +33,9 @@ class CpiServerController extends ApiController
             case 'ProcessPunches':
                 try {
                     $processor = new ProcessPunches(new PayloadParser($data));
-                    $processor->setRunnersTable(RunnersTable::load());
+                    $processor->setRunnersTable(RunnersTable::load())
+                        ->setTokensTable(TokensTable::load())
+                        ->setStagesTable(StagesTable::load());
                     if (NchanChannel::isConfigured()) {
                         $processor->setControlChangedPublisher(
                             new ControlChangedPublisher(new NchanChannel(), new WatchedControls())

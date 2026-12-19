@@ -110,7 +110,7 @@
                                 },
                                 "stage_id": {
                                     "type": "string",
-                                    "example": "e662499c-4d66-4675-8501-905bcfe28a41"
+                                    "example": "7b1990d8-8d5a-4229-8054-35214dad5916"
                                 },
                                 "max_points": {
                                     "type": "number",

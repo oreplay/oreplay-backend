@@ -69,11 +69,6 @@ class OAuthServerComponent extends Component
         return $this->server->isUserAllowed($userID);
     }
 
-    public function isManagerUser(): bool
-    {
-        return $this->server->isManagerUser();
-    }
-
     public function getUserGroup()
     {
         return $this->server->getUserGroup();

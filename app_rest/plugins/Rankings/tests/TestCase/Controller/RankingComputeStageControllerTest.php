@@ -5,13 +5,19 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingsFixture;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Stage;
+use Results\Model\Table\EventsTable;
+use Results\Model\Table\StagesTable;
 use Results\Test\Fixture\ClassesFixture;
 use Results\Test\Fixture\ClubsFixture;
 use Results\Test\Fixture\ControlsFixture;
@@ -24,6 +30,8 @@ use Results\Test\Fixture\StagesFixture;
 
 class RankingComputeStageControllerTest extends ApiCommonErrorsTest
 {
+    use RankingManagersTrait;
+
     protected array $fixtures = [
         EventsFixture::LOAD,
         StagesFixture::LOAD,
@@ -39,6 +47,7 @@ class RankingComputeStageControllerTest extends ApiCommonErrorsTest
         ResultTypesFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         RankingsFixture::LOAD,
     ];
 
@@ -84,5 +93,72 @@ class RankingComputeStageControllerTest extends ApiCommonErrorsTest
             ]
         ];
         $this->assertEquals($expected, $bodyDecoded);
+    }
+
+    public function testAddNew_managerOfTheRankingListsItsClasses()
+    {
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint() . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertCount(2, $this->assertJsonResponseOK()['data']);
+    }
+
+    public function testAddNew_managerOfAnotherRankingIsForbidden()
+    {
+        $this->_signInAsManagerOfRanking($this->_insertAnotherRanking());
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint() . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertException('Forbidden', 403);
+    }
+
+    public function testAddNew_managerCannotComputeFromAHiddenEventTheyCannotRead()
+    {
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => Event::FIRST_EVENT]);
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint() . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertException('Forbidden', 403);
+    }
+
+    public function testAddNew_managerComputesFromAHiddenEventTheyMayRead()
+    {
+        EventsTable::load()->updateAll(['is_hidden' => true], ['id' => Event::FIRST_EVENT]);
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+        $managesTheSource = EventDomain::of(Event::FIRST_EVENT);
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, ResultsRole::EVENT_MANAGER, $managesTheSource, false);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint() . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertCount(2, $this->assertJsonResponseOK()['data']);
+    }
+
+    public function testAddNew_refusesAStageOfAnotherEvent()
+    {
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_ADMIN_PROVIDER);
+        $endpoint = ApiController::ROUTE_PREFIX . '/rankings/' . RankingsTable::FIRST_RANKING . '/events/'
+            . Event::FIRST_EVENT . '/stages/' . StagesFixture::STAGE_RAID . '/compute/';
+
+        $this->skipNextRequestInSwagger();
+        $this->post($endpoint . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertException('Forbidden', 403);
+    }
+
+    public function testAddNew_refusesADeletedStage()
+    {
+        StagesTable::load()->softDelete(Stage::FIRST_STAGE);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_ADMIN_PROVIDER);
+
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint() . '?only_class_list=1', ['classes' => 'all']);
+
+        $this->assertException('Forbidden', 403);
     }
 }

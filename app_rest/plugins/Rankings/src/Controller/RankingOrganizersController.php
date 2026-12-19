@@ -4,6 +4,9 @@ declare(strict_types = 1);
 
 namespace Rankings\Controller;
 
+use App\Lib\Rbac\Access\AnyOf;
+use App\Lib\Rbac\Access\Granted;
+use App\Lib\Rbac\Action;
 use Cake\Http\Exception\ForbiddenException;
 use Rankings\Model\Entity\RankingOrganizer;
 use Rankings\Model\Table\RankingOrganizersTable;
@@ -18,7 +21,6 @@ class RankingOrganizersController extends ApiController
 {
     private RankingOrganizersTable $RankingOrganizers;
     private StageOrdersTable $StageOrders;
-    private EventsTable $Events;
     private RankingsTable $Rankings;
 
     public function initialize(): void
@@ -26,13 +28,16 @@ class RankingOrganizersController extends ApiController
         parent::initialize();
         $this->RankingOrganizers = RankingOrganizersTable::load();
         $this->StageOrders = StageOrdersTable::load();
-        $this->Events = EventsTable::load();
         $this->Rankings = RankingsTable::load();
     }
 
+    #[AnyOf(
+        new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID', Action::FULL),
+        new Granted(RankingsTable::AUTHORIZATION_OBJECT, 'rankingID')
+    )]
     protected function getList()
     {
-        $stageOrder = $this->_authorizeAndGetStageOrder();
+        $stageOrder = $this->_stageOrderOfRanking();
         $this->return = $this->RankingOrganizers->find()
             ->where([RankingOrganizersTable::field('stage_order_id') => $stageOrder->id])
             ->orderByAsc(RankingOrganizersTable::field('created'))
@@ -40,9 +45,13 @@ class RankingOrganizersController extends ApiController
             ->toList();
     }
 
+    #[AnyOf(
+        new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID', Action::FULL),
+        new Granted(RankingsTable::AUTHORIZATION_OBJECT, 'rankingID')
+    )]
     protected function addNew($data)
     {
-        $stageOrder = $this->_authorizeAndGetStageOrder();
+        $stageOrder = $this->_stageOrderOfRanking();
         $runnerId = $data['runner_id'] ?? null;
         if ($runnerId) {
             $this->_assertRunnerExists($runnerId);
@@ -62,9 +71,13 @@ class RankingOrganizersController extends ApiController
         $this->return = $this->RankingOrganizers->saveOrFail($organizer);
     }
 
+    #[AnyOf(
+        new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID', Action::FULL),
+        new Granted(RankingsTable::AUTHORIZATION_OBJECT, 'rankingID')
+    )]
     protected function delete($id)
     {
-        $stageOrder = $this->_authorizeAndGetStageOrder();
+        $stageOrder = $this->_stageOrderOfRanking();
         $this->RankingOrganizers->find()
             ->where([
                 RankingOrganizersTable::field('id') => $id,
@@ -75,13 +88,12 @@ class RankingOrganizersController extends ApiController
         $this->return = false;
     }
 
-    private function _authorizeAndGetStageOrder(): StageOrder
+    private function _stageOrderOfRanking(): StageOrder
     {
         $rankingId = $this->request->getParam('rankingID');
         $eventId = $this->request->getParam('eventID');
         $stageId = $this->request->getParam('stageID');
         $stageOrderId = $this->request->getParam('stageOrderID');
-        $this->Events->getEventFromUser($eventId, $this->OAuthServer->getUserID());
         $ranking = $this->Rankings->getCached($rankingId);
         if ($ranking->getEventId() !== $eventId || $ranking->getStageId() !== $stageId) {
             throw new ForbiddenException('Invalid rankingID for this event and stage');

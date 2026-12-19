@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Lib\Consts\NotificationTypes;
 use App\Lib\Emails\VerifyEmail;
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\PublicAccess;
 use App\Model\Table\UsersTable;
 use Cake\Http\Exception\BadRequestException;
 
@@ -25,6 +26,7 @@ class ValidateTokensController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         $token = $this->getRequest()->getQuery('token');
@@ -36,6 +38,7 @@ class ValidateTokensController extends ApiController
         }
     }
 
+    #[PublicAccess]
     protected function addNew($data)
     {
         $token = $data['token'] ?? null;

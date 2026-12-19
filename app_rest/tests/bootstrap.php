@@ -73,6 +73,7 @@ session_id('cli');
 // (new SchemaManager())->loadSqlFiles('./tests/schema.sql', 'test');
 //(new Migrator())->runMany(migrationList());
 \RestApi\Lib\RestMigrator::runAll(migrationList());
+\App\Test\TestCase\PluginRbacRegistry::rebuild();
 
 $_SERVER['HTTP_HOST'] = 'dev.example.com';
 \Cake\I18n\DateTime::setJsonEncodeFormat(

@@ -40,6 +40,12 @@ class RawUploadsControllerTest extends ApiCommonErrorsTest
         return ApiController::ROUTE_PREFIX . '/events/' . Event::FIRST_EVENT . $token . '/rawUploads/';
     }
 
+    public function testPost_shouldThrowBadRequestExceptionWhenEmptyBodyProvided()
+    {
+        $this->loadAuthToken(TokensFixture::FIRST_TOKEN);
+        parent::testPost_shouldThrowBadRequestExceptionWhenEmptyBodyProvided();
+    }
+
     public function testAddNew()
     {
         $this->skipNextRequestInSwagger();

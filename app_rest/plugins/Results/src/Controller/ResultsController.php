@@ -4,7 +4,9 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
-use App\Model\Table\UsersTable;
+use App\Lib\Rbac\Access\ChecksAccessItself;
+use App\Lib\Rbac\Action;
+use Rankings\Lib\Rbac\RankingDomain;
 use Rankings\Model\Table\RankingsTable;
 use RestApi\Lib\Exception\DetailedException;
 use RestApi\Lib\RestRenderer;
@@ -37,6 +39,7 @@ class ResultsController extends ApiController
         return true;
     }
 
+    #[ChecksAccessItself('removing a runner from a ranking needs rankings:f')]
     public function getList()
     {
         $eventId = $this->request->getParam('eventID');
@@ -109,7 +112,7 @@ class ResultsController extends ApiController
                     return $renderer->setResults($results);
                 case 'DuplicatedRunners':
                     if (isset($filters[DuplicatedRunners::PARAM_REMOVE_FROM_RANKING])) {
-                        $this->_assertManager();
+                        $this->_assertMayManageRankingOfStage();
                     }
                     return DuplicatedRunners::setResults($results, $filters);
             }
@@ -117,13 +120,15 @@ class ResultsController extends ApiController
         return $results;
     }
 
-    /**
-     * Removing a runner from the ranking writes to the database, so on this otherwise public endpoint it is
-     * reserved to managers
-     */
-    private function _assertManager(): void
+    private function _assertMayManageRankingOfStage(): void
     {
         $userId = $this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
-        UsersTable::load()->getManagerOrFail((string)$userId);
+        $ranking = RankingsTable::load()->getCachedByStage($this->request->getParam('stageID'));
+        $this->authorizer()->authorize(
+            (string)$userId,
+            RankingDomain::of($ranking->id),
+            RankingsTable::AUTHORIZATION_OBJECT,
+            Action::FULL
+        );
     }
 }

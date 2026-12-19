@@ -5,11 +5,15 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
 use Cake\Datasource\ResultSetInterface;
 use Cake\I18n\FrozenTime;
+use Rankings\Model\Table\RankingsTable;
+use Rankings\Test\Fixture\RankingsFixture;
+use Rankings\Test\TestCase\Controller\RankingManagersTrait;
 use Results\Controller\ResultsController;
 use Results\Lib\Consts\StatusCode;
 use Results\Lib\Consts\UploadTypes;
@@ -45,6 +49,8 @@ use Results\Test\Fixture\TeamsFixture;
 
 class ResultsControllerTest extends ApiCommonErrorsTest
 {
+    use RankingManagersTrait;
+
     private const DUPLICATED_RUNNER = 'e1f2a3b4-0000-4000-8000-00000000d0d1';
     private const DUPLICATED_RUNNER_TWIN = 'e1f2a3b4-0000-4000-8000-00000000d0d2';
     private const DUPLICATED_BIB = 7777;
@@ -64,7 +70,9 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
+        RankingsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -107,6 +115,7 @@ class ResultsControllerTest extends ApiCommonErrorsTest
     public function testGetList_managerRemovesADuplicatedRunnerFromTheRanking()
     {
         $this->skipNextRequestInSwagger();
+        $this->_showTheRankingInTheEndpointStage();
         $this->_addTwoRunnersWithTheSameBibInClassFE();
         $this->get($this->_removeFromRankingUrl(self::DUPLICATED_RUNNER));
 
@@ -114,6 +123,44 @@ class ResultsControllerTest extends ApiCommonErrorsTest
         $runner = RunnersTable::load()->get(self::DUPLICATED_RUNNER);
         $this->assertEquals(-self::DUPLICATED_BIB, $runner->bib_number);
         $this->assertTrue((bool)$runner->is_nc);
+    }
+
+    public function testGetList_managerOfAnotherRankingCannotRemoveARunner()
+    {
+        $this->_showTheRankingInTheEndpointStage();
+        $this->_addTwoRunnersWithTheSameBibInClassFE();
+        $this->_signInAsManagerOfRanking($this->_insertAnotherRanking());
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_removeFromRankingUrl(self::DUPLICATED_RUNNER));
+
+        $this->assertResponseCode(403);
+        $runner = RunnersTable::load()->get(self::DUPLICATED_RUNNER);
+        $this->assertEquals(self::DUPLICATED_BIB, $runner->bib_number);
+        $this->assertFalse((bool)$runner->is_nc);
+    }
+
+    public function testGetList_nonAdminManagerOfTheShownRankingRemovesARunner()
+    {
+        $this->_showTheRankingInTheEndpointStage();
+        $this->_addTwoRunnersWithTheSameBibInClassFE();
+        $this->_signInAsManagerOfRanking(RankingsTable::FIRST_RANKING);
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_removeFromRankingUrl(self::DUPLICATED_RUNNER));
+
+        $this->assertJsonResponseOK();
+        $runner = RunnersTable::load()->get(self::DUPLICATED_RUNNER);
+        $this->assertEquals(-self::DUPLICATED_BIB, $runner->bib_number);
+        $this->assertTrue((bool)$runner->is_nc);
+    }
+
+    private function _showTheRankingInTheEndpointStage(): void
+    {
+        RankingsTable::load()->updateAll(
+            ['event_id' => Event::FIRST_EVENT, 'stage_id' => Stage::FIRST_STAGE],
+            ['id' => RankingsTable::FIRST_RANKING]
+        );
     }
 
     private function _removeFromRankingUrl(string $runnerId): string

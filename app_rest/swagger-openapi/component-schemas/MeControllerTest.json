@@ -43,6 +43,15 @@
                     "type": "string",
                     "example": "*"
                 }
+            ],
+            "permissions": [
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "example": "*:f"
+                    }
+                }
             ]
         },
         "description": "Entity User"

@@ -65,17 +65,6 @@ class Event extends AppEntity
         return $this;
     }
 
-    public function getFirstUser()
-    {
-        if (!$this->users) {
-            return null;
-        }
-        foreach ($this->users as $usr) {
-            return $usr;
-        }
-        return null;
-    }
-
     public function getVerySimplified(): array
     {
         $array = $this->toArray();

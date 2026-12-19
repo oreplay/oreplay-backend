@@ -4,18 +4,27 @@ declare(strict_types = 1);
 
 namespace Results;
 
-use App\Lib\Rbac\ScopeRegistry;
+use App\Lib\Rbac\RbacRegistry;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Routing\RouteBuilder;
 use RestApi\Lib\RestPlugin;
-use Results\Lib\Rbac\ResultsScopeContributor;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
+use Results\Model\Table\EventsTable;
+use Results\Model\Table\OrganizersTable;
+use Results\Model\Table\RunnersTable;
 
 class ResultsPlugin extends RestPlugin
 {
     public function bootstrap(PluginApplicationInterface $app): void
     {
         parent::bootstrap($app);
-        ScopeRegistry::instance()->add(new ResultsScopeContributor());
+        $registry = RbacRegistry::instance();
+        $registry->addPolicyFile($this->getPath() . 'config/rbac/policy.csv');
+        $registry->addObject(EventsTable::AUTHORIZATION_OBJECT, EventsTable::AUTHORIZATION_DOMAIN);
+        $registry->addObject(OrganizersTable::AUTHORIZATION_OBJECT, OrganizersTable::AUTHORIZATION_DOMAIN);
+        $registry->addObject(RunnersTable::AUTHORIZATION_OBJECT, RunnersTable::AUTHORIZATION_DOMAIN);
+        $registry->addRoleOfNewUsers(ResultsRole::EVENT_MANAGER, EventDomain::collection());
     }
 
     protected function routeConnectors(RouteBuilder $builder): void

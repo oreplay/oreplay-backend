@@ -4,7 +4,6 @@ declare(strict_types = 1);
 
 namespace Rankings\Controller;
 
-use App\Model\Table\UsersTable;
 use Cake\Http\Exception\InternalErrorException;
 use Cake\Http\Exception\NotFoundException;
 use Psr\Http\Message\ResponseInterface;
@@ -13,6 +12,7 @@ use React\Http\Browser;
 use React\Http\Message\Response;
 use React\Http\Message\ResponseException;
 use React\Socket\Connector;
+use Rankings\Lib\Rbac\Access\GrantedOnRankingReadingItsSource;
 use Rankings\Model\Table\RankingsTable;
 use Results\Controller\ApiController;
 use Results\Model\Entity\ClassEntity;
@@ -22,25 +22,22 @@ use Results\Model\Table\StageOrdersTable;
 class RankingComputeStageController extends ApiController
 {
     private RankingsTable $Rankings;
-    private UsersTable $Users;
     private StageOrdersTable $StageOrders;
 
     public function initialize(): void
     {
         parent::initialize();
         $this->Rankings = RankingsTable::load();
-        $this->Users = UsersTable::load();
         $this->StageOrders = StageOrdersTable::load();
     }
 
+    #[GrantedOnRankingReadingItsSource]
     protected function addNew($data)
     {
         $rankingId = $this->request->getParam('rankingID');
         $eventId = $this->request->getParam('eventID');
         $stageId = $this->request->getParam('stageID');
         $onlyClassList = $this->getRequest()->getQuery('only_class_list');
-
-        $this->Users->getManagerOrFail($this->OAuthServer->getUserID());
 
         $classes = $this->Rankings->getClassIds($eventId, $stageId, $rankingId);
         if (!$classes) {

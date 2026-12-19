@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Results\Model\Table;
 
 use App\Model\Table\AppTable;
+use Cake\Http\Exception\ForbiddenException;
 use Cake\ORM\Behavior\TimestampBehavior;
 use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
@@ -114,5 +115,16 @@ class StagesTable extends AppTable
         /** @var Stage $stage */
         $stage = $this->get($stageId);
         return $stage->stage_type_id;
+    }
+
+    public function assertStageOfEvent(string $stageId, string $eventId): void
+    {
+        $liveStageOfEvent = $this->find()->where([
+            $this->aliasField('id') => $stageId,
+            $this->aliasField('event_id') => $eventId,
+        ]);
+        if ($liveStageOfEvent->count() === 0) {
+            throw new ForbiddenException('The stage is not from this event');
+        }
     }
 }

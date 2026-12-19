@@ -4,10 +4,23 @@ declare(strict_types = 1);
 
 namespace App\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use RestApi\Lib\Swagger\FileReader\SwaggerReader;
 
 class SwaggerJsonController extends \RestApi\Controller\SwaggerJsonController
 {
+    #[PublicAccess]
+    protected function getList()
+    {
+        return parent::getList();
+    }
+
+    #[PublicAccess]
+    protected function getData($id)
+    {
+        parent::getData($id);
+    }
+
     public static function version(): string
     {
         return '0.4.18';

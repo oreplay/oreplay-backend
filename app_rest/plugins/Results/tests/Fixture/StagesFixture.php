@@ -15,6 +15,8 @@ class StagesFixture extends RestApiFixture
     public const string STAGE_FEDO_2 = '8f45d409-72bc-4cdc-96e9-0a2c4504d964';
     public const string STAGE_RAID = '91c54cd6-98de-441c-a71c-cda466c1abc3';
     public const string STAGE_RANKING = 'e662499c-4d66-4675-8501-905bcfe28a41';
+    public const string STAGE_RANKING_WITHOUT_RANKING = '7b1990d8-8d5a-4229-8054-35214dad5916';
+    public const string STAGE_RANKING_WITHOUT_RANKING_2 = '36fe10bc-7824-4c75-b25e-e3703fd8385d';
 
     public array $records = [
         [
@@ -54,6 +56,26 @@ class StagesFixture extends RestApiFixture
             'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
             'description' => '',
             'order_number' => 1,
+            'stage_type_id' => StageType::TOTALS,
+            'created' => '2025-06-15 13:33:18',
+            'modified' => '2025-06-15 13:33:18',
+            'deleted' => null,
+        ],
+        [
+            'id' => self::STAGE_RANKING_WITHOUT_RANKING,
+            'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
+            'description' => '',
+            'order_number' => 2,
+            'stage_type_id' => StageType::TOTALS,
+            'created' => '2025-06-15 13:33:18',
+            'modified' => '2025-06-15 13:33:18',
+            'deleted' => null,
+        ],
+        [
+            'id' => self::STAGE_RANKING_WITHOUT_RANKING_2,
+            'event_id' => EventsFixture::EVENT_TOMORROW_RANKING,
+            'description' => '',
+            'order_number' => 3,
             'stage_type_id' => StageType::TOTALS,
             'created' => '2025-06-15 13:33:18',
             'modified' => '2025-06-15 13:33:18',

@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Test\TestCase\Model\Table;
 
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\UsersFixture;
 use Cake\TestSuite\TestCase;
 use Results\Model\Entity\Event;
@@ -16,6 +17,7 @@ class UsersEventsTableTest extends TestCase
 {
     protected array $fixtures = [
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
         UsersEventsFixture::LOAD,
     ];

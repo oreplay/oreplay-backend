@@ -5,17 +5,27 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
+use Rankings\Lib\Rbac\RankingDomain;
+use Rankings\Lib\Rbac\RankingsRole;
+use Rankings\Lib\ScoringAlgorithms\SimpleScoreCalculator;
 use Rankings\Model\Table\RankingOrganizersTable;
+use Rankings\Model\Table\RankingsTable;
 use Rankings\Test\Fixture\RankingOrganizersFixture;
+use Rankings\Test\Fixture\RankingsFixture;
 use Results\Lib\Consts\UploadTypes;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\ClassEntity;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\ResultType;
 use Results\Model\Entity\Runner;
 use Results\Model\Entity\Stage;
+use Results\Model\Table\EventsTable;
 use Results\Model\Table\RunnerResultsTable;
 use Results\Model\Table\StageOrdersTable;
 use Results\Test\Fixture\ClassesFixture;
@@ -35,6 +45,7 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         FederationsFixture::LOAD,
         UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
@@ -44,6 +55,7 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         ResultTypesFixture::LOAD,
         RunnerResultsFixture::LOAD,
         RankingOrganizersFixture::LOAD,
+        RankingsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
     ];
 
@@ -121,6 +133,23 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(Event::FIRST_EVENT, $db->event_id);
         $this->assertEquals(Stage::FIRST_STAGE, $db->stage_id);
         $this->assertNotEmpty($db->computed);
+    }
+
+    public function testAddNewNotFoundInADeletedEventOfItsManager()
+    {
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of(Event::FIRST_EVENT),
+            false
+        );
+        EventsTable::load()->softDelete(Event::FIRST_EVENT);
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->post($this->_getEndpoint(), ['description' => 'Stage order of a deleted event', 'stage_order' => 5]);
+
+        $this->assertResponseCode(404);
+        $this->assertEquals(1, StageOrdersTable::load()->find()->where(['stage_id' => Stage::FIRST_STAGE])->count());
     }
 
     public function testAddNewForbiddenForNonManager()
@@ -321,5 +350,71 @@ class StageOrdersControllerTest extends ApiCommonErrorsTest
         $this->patch($endpoint, ['description' => 'x']);
 
         $this->assertNotEquals(200, $this->_response->getStatusCode(), $this->_getBodyAsString());
+    }
+
+    public function testGetList_managerOfTheRankingOfTheStageListsItsStageOrders()
+    {
+        $this->_signInWithRoleOnRanking(RankingsRole::RANKING_MANAGER, $this->_insertRankingOfThisStage());
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertCount(1, $this->assertJsonResponseOK()['data']);
+    }
+
+    public function testAddNew_managerOfTheRankingOfTheStageCreatesAStageOrder()
+    {
+        $this->_signInWithRoleOnRanking(RankingsRole::RANKING_MANAGER, $this->_insertRankingOfThisStage());
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['description' => 'Ranking stage order', 'stage_order' => 6]);
+
+        $this->assertEquals('Ranking stage order', $this->assertJsonResponseOK()['data']['description']);
+    }
+
+    public function testEdit_coordinatorOfTheRankingOfTheStageEditsAStageOrder()
+    {
+        $this->_signInWithRoleOnRanking(RankingsRole::RANKING_COORDINATOR, $this->_insertRankingOfThisStage());
+        $this->skipNextRequestInSwagger();
+        $this->patch($this->_getEndpoint() . StageOrdersFixture::STAGE_1, ['description' => 'Renamed']);
+
+        $this->assertEquals('Renamed', $this->assertJsonResponseOK()['data']['description']);
+    }
+
+    public function testAddNew_coordinatorOfTheRankingOfTheStageCannotCreate()
+    {
+        $this->_signInWithRoleOnRanking(RankingsRole::RANKING_COORDINATOR, $this->_insertRankingOfThisStage());
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['description' => 'x', 'stage_order' => 6]);
+
+        $this->assertResponseCode(403);
+    }
+
+    public function testGetList_managerOfARankingOfAnotherStageIsRefused()
+    {
+        $this->_insertRankingOfThisStage();
+        $this->_signInWithRoleOnRanking(RankingsRole::RANKING_MANAGER, RankingsTable::FIRST_RANKING);
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint());
+
+        $this->assertResponseCode(403);
+    }
+
+    private function _insertRankingOfThisStage(): string
+    {
+        $Rankings = RankingsTable::load();
+        $ranking = $Rankings->patchFromNewWithUuid([
+            'scoring_algorithm' => SimpleScoreCalculator::class,
+            'event_id' => Event::FIRST_EVENT,
+            'stage_id' => Stage::FIRST_STAGE,
+            'title' => 'Ranking of the first stage',
+            'max_points' => 100,
+            'round_precision' => 0,
+        ]);
+        return $Rankings->saveOrFail($ranking)->id;
+    }
+
+    private function _signInWithRoleOnRanking(string $role, string $rankingId): void
+    {
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, $role, RankingDomain::of($rankingId), false);
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
     }
 }

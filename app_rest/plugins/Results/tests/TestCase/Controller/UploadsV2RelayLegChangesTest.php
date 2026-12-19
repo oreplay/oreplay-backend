@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
@@ -105,6 +106,7 @@ class UploadsV2RelayLegChangesTest extends ApiCommonErrorsTest
         TeamResultsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         UsersEventsFixture::LOAD,
         RawUploadsFixture::LOAD,
     ];

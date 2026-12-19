@@ -10,6 +10,8 @@ use App\Lib\Exception\InvalidPayloadException;
 use App\Lib\Exception\InvalidTokenException;
 use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\AccessRequest;
+use App\Lib\Rbac\Access\ChecksAccessItself;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\I18n\FrozenTime;
@@ -82,7 +84,7 @@ class UploadsController extends ApiController
             $this->_writeLastUploadJson($helper->getData(), TMP . 'lastUpload.json');
         }
         //$this->log('Uploading: ' . " \n\n" . json_encode($helper->getData()), \Psr\Log\LogLevel::DEBUG); // NOSONAR
-        $token = $this->_getBearer();
+        $token = AccessRequest::bearerTokenOf($this->getRequest());
         $isDesktopClientAuthenticated = TokensTable::load()->isValidEventToken($helper->getEventId(), $token);
         if (!$isDesktopClientAuthenticated) {
             throw new InvalidTokenException(self::INVALID_TOKEN_MESSAGE);
@@ -251,6 +253,7 @@ class UploadsController extends ApiController
         return $this->teamsTable()->TeamResults->getTarget();
     }
 
+    #[ChecksAccessItself('the event token')]
     protected function addNew($data)
     {
         $this->Classes = ClassesTable::load();
@@ -297,7 +300,8 @@ class UploadsController extends ApiController
         if (!$source) {
             return $data;
         }
-        if (!TokensTable::load()->isValidEventToken($source->event_id, $this->_getBearer())) {
+        $token = AccessRequest::bearerTokenOf($this->getRequest());
+        if (!TokensTable::load()->isValidEventToken($source->event_id, $token)) {
             throw new InvalidTokenException(self::INVALID_TOKEN_MESSAGE);
         }
         return $rawUploads->reUploadedDataOf($source, $eventId, $data['stage_id']);
@@ -308,15 +312,6 @@ class UploadsController extends ApiController
         $now = new FrozenTime();
         $this->response = $this->response->withStatus(202);
         return $this->_metrics->toArrayError(["\n    [ERROR - $code] ($now) $message \n"]);
-    }
-
-    private function _getBearer(): ?string
-    {
-        $auth = $this->getRequest()->getHeader('Authorization')[0] ?? null;
-        if (!$auth) {
-            return null;
-        }
-        return substr($auth, strlen('Bearer '));
     }
 
     private function _publishers(): ?UploadPublisher

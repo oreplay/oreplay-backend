@@ -235,6 +235,11 @@ Plugins allow to code functionalities with a logical separation between them.
 
 Docs about plugins: [plugins.md](./docs/plugins.md)
 
+# Access control
+Every endpoint declares who may call it, in core and in plugins.
+
+Docs about access control: [access-control.md](./docs/access-control.md)
+
 # Migrations
 
 We are working on two different databases:

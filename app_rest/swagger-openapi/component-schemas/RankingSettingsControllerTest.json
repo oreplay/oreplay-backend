@@ -13,7 +13,7 @@
                 },
                 {
                     "type": "string",
-                    "example": "15c16076-a7e5-4ab9-b899-0c5c06ddc196"
+                    "example": "a8e75c10-1e9b-468e-a193-dbbc99fa8857"
                 },
                 {
                     "type": "string",
@@ -114,11 +114,11 @@
                 },
                 {
                     "type": "string",
-                    "example": "e662499c-4d66-4675-8501-905bcfe28a41"
+                    "example": "36fe10bc-7824-4c75-b25e-e3703fd8385d"
                 },
                 {
                     "type": "string",
-                    "example": "e662499c-4d66-4675-8501-905bcfe28a41"
+                    "example": "7b1990d8-8d5a-4229-8054-35214dad5916"
                 },
                 {
                     "type": "string",
@@ -400,11 +400,11 @@
                 },
                 {
                     "type": "string",
-                    "example": "2026-09-20T07:16:13.050+00:00"
+                    "example": "2026-12-19T10:16:28.931+00:00"
                 },
                 {
                     "type": "string",
-                    "example": "2026-09-20T07:16:13.202+00:00"
+                    "example": "2026-12-19T10:16:29.198+00:00"
                 },
                 {
                     "type": "string",
@@ -412,11 +412,11 @@
                 },
                 {
                     "type": "string",
-                    "example": "2026-09-20T07:16:13.251+00:00"
+                    "example": "2026-12-19T10:16:29.268+00:00"
                 },
                 {
                     "type": "string",
-                    "example": "2026-09-20T07:16:13.266+00:00"
+                    "example": "2026-12-19T10:16:29.292+00:00"
                 }
             ],
             "_links": [
@@ -460,15 +460,15 @@
                 },
                 {
                     "type": "string",
-                    "example": "http://dev.example.com/competitions/85a7c518-54a8-4180-9708-9dcd4e9906c7/e662499c-4d66-4675-8501-905bcfe28a41"
+                    "example": "http://dev.example.com/competitions/85a7c518-54a8-4180-9708-9dcd4e9906c7/36fe10bc-7824-4c75-b25e-e3703fd8385d"
                 },
                 {
                     "type": "string",
-                    "example": "http://dev.example.com/api/v1/rankings/15c16076-a7e5-4ab9-b899-0c5c06ddc196"
+                    "example": "http://dev.example.com/api/v1/rankings/a8e75c10-1e9b-468e-a193-dbbc99fa8857"
                 },
                 {
                     "type": "string",
-                    "example": "http://dev.example.com/competitions/85a7c518-54a8-4180-9708-9dcd4e9906c7/e662499c-4d66-4675-8501-905bcfe28a41"
+                    "example": "http://dev.example.com/competitions/85a7c518-54a8-4180-9708-9dcd4e9906c7/7b1990d8-8d5a-4229-8054-35214dad5916"
                 },
                 {
                     "type": "string",

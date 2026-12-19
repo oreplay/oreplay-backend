@@ -13,5 +13,6 @@ export interface User {
   id: string
   last_name: string
   modified?: string
+  permissions?: string[]
   scope: string
 }

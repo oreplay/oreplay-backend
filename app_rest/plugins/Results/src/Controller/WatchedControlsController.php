@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use Results\Lib\Publish\WatchedControls;
 
 class WatchedControlsController extends ApiController
@@ -13,6 +14,7 @@ class WatchedControlsController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     protected function getList()
     {
         $stageId = $this->request->getParam('stageID');

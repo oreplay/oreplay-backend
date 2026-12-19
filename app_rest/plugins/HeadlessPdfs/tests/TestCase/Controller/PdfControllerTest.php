@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace HeadlessPdfs\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\OauthClientsFixture;
 use App\Test\Fixture\UsersFixture;
@@ -16,6 +17,7 @@ class PdfControllerTest extends ApiCommonErrorsTest
         OauthClientsFixture::LOAD,
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string

@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\PublicAccess;
 use Results\Model\Table\RunnerResultsTable;
 
 class StatsController extends ApiController
@@ -21,6 +22,7 @@ class StatsController extends ApiController
         return true;
     }
 
+    #[PublicAccess]
     public function getList()
     {
         $eventId = $this->request->getParam('eventID');

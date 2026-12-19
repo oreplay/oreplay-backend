@@ -6,11 +6,15 @@ namespace Results\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
 use App\Lib\Consts\CacheGrp;
-use Cake\Cache\Cache;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\OauthAccessTokensFixture;
 use App\Test\Fixture\UsersFixture;
 use App\Test\TestCase\Controller\ApiCommonErrorsTest;
+use Cake\Cache\Cache;
 use RestApi\Model\Entity\LinkHref;
+use Results\Lib\Rbac\EventDomain;
+use Results\Lib\Rbac\ResultsRole;
 use Results\Model\Entity\Event;
 use Results\Model\Entity\Stage;
 use Results\Model\Entity\StageType;
@@ -41,6 +45,7 @@ class StagesControllerTest extends ApiCommonErrorsTest
         FederationsFixture::LOAD,
         UsersEventsFixture::LOAD,
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
         EventsFixture::LOAD,
         StagesFixture::LOAD,
         StageTypesFixture::LOAD,
@@ -366,9 +371,12 @@ class StagesControllerTest extends ApiCommonErrorsTest
 
     private function _makeNonAdminOwnerOfFirstEvent(): void
     {
-        $events = EventsTable::load();
-        $owner = $events->Users->get(UsersFixture::USER_NON_ADMIN_ID);
-        $events->Users->link($events->get(Event::FIRST_EVENT), [$owner]);
+        AssignmentsTable::load()->assign(
+            UsersFixture::USER_NON_ADMIN_ID,
+            ResultsRole::EVENT_MANAGER,
+            EventDomain::of(Event::FIRST_EVENT),
+            false
+        );
     }
 
     private function _stagesInEvent(string $eventId): int
@@ -418,6 +426,18 @@ class StagesControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(2, $this->_stagesInEvent(Event::FIRST_EVENT));
     }
 
+    public function testAddNew_shouldNotAddInADeletedEventOfItsManager()
+    {
+        $this->_makeNonAdminOwnerOfFirstEvent();
+        EventsTable::load()->softDelete(Event::FIRST_EVENT);
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->post($this->_getEndpoint(), ['description' => 'Stage of a deleted event']);
+
+        $this->assertResponseCode(404);
+        $this->assertEquals(2, $this->_stagesInEvent(Event::FIRST_EVENT));
+    }
+
     public function testAddNew_nonAdminNonOwnerIsForbidden()
     {
         $this->skipNextRequestInSwagger();
@@ -425,6 +445,17 @@ class StagesControllerTest extends ApiCommonErrorsTest
         $this->post($this->_raidStagesUrl(), ['description' => 'Hacked stage']);
 
         $this->assertResponseCode(403);
+        $this->assertEquals(1, $this->_stagesInEvent(EventsFixture::FIRST_RAID));
+    }
+
+    public function testAddNew_refusesTheIdOfAStageOfAnotherEvent()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_ADMIN_PROVIDER);
+        $this->post($this->_raidStagesUrl(), ['id' => StagesFixture::STAGE_FEDO_2, 'description' => 'Taken']);
+
+        $this->assertResponseCode(409);
+        $this->assertSame(Event::FIRST_EVENT, StagesTable::load()->get(StagesFixture::STAGE_FEDO_2)->event_id);
         $this->assertEquals(1, $this->_stagesInEvent(EventsFixture::FIRST_RAID));
     }
 

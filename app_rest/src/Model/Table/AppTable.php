@@ -6,6 +6,7 @@ namespace App\Model\Table;
 
 use App\Lib\Consts\CacheGrp;
 use Cake\Cache\Cache;
+use Cake\Http\Exception\ConflictException;
 use Cake\ORM\Entity;
 use Cake\ORM\Query;
 use Cake\Utility\Text;
@@ -30,7 +31,18 @@ abstract class AppTable extends RestApiTable
         if (!$this->isValidUUID($entity->id)) {
             throw new DetailedException('ID must be in UUID format ISO 9834 or not provided');
         }
+        if ($newId && $this->_idIsTaken($newId)) {
+            throw new ConflictException('A resource with this id already exists');
+        }
         return $this->patchEntity($entity, $data);
+    }
+
+    private function _idIsTaken(string $id): bool
+    {
+        return $this->find()
+            ->withDeleted(true)
+            ->where([$this->aliasField('id') => $id])
+            ->count() > 0;
     }
 
     private function isValidUUID(string $uuid): bool

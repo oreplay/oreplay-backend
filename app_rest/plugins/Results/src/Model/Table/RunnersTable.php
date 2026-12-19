@@ -32,6 +32,8 @@ class RunnersTable extends AppTable
 {
     use StoredParticipantTrait;
 
+    public const string AUTHORIZATION_OBJECT = 'runners';
+    public const string AUTHORIZATION_DOMAIN = 'runner';
     private const string CLASS_OF_TEAM_MEMBERS = '';
 
     public function initialize(array $config): void

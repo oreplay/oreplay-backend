@@ -4,10 +4,12 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
+use App\Lib\Rbac\Access\ChecksAccessItself;
 use Results\Model\Entity\ClassEntity;
 
 class ResultsByClassController extends ResultsController
 {
+    #[ChecksAccessItself('removing a runner from a ranking needs rankings:f')]
     public function getList()
     {
         $eventId = $this->request->getParam('eventID');

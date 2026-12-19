@@ -1100,7 +1100,7 @@ paths:
                   example: 85a7c518-54a8-4180-9708-9dcd4e9906c7
                 stage_id:
                   type: string
-                  example: e662499c-4d66-4675-8501-905bcfe28a41
+                  example: 7b1990d8-8d5a-4229-8054-35214dad5916
                 max_points:
                   type: number
                   example: 100
@@ -2672,6 +2672,11 @@ components:
         scope:
           type: string
           example: '*'
+        permissions:
+          type: array
+          items:
+            type: string
+            example: '*:f'
       description: Entity User
       required:
         - id

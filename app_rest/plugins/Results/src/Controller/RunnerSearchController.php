@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
-use App\Model\Table\UsersTable;
+use App\Lib\Rbac\Access\GrantedOnCollection;
 use Cake\Http\Exception\BadRequestException;
 use Results\Model\Entity\Runner;
 use Results\Model\Table\RunnersTable;
@@ -24,12 +24,7 @@ class RunnerSearchController extends ApiController
         $this->Runners = RunnersTable::load();
     }
 
-    protected function beforeMain($id = null, $secondParam = null)
-    {
-        UsersTable::load()->getManagerOrFail($this->OAuthServer->getUserID());
-        return null;
-    }
-
+    #[GrantedOnCollection(RunnersTable::AUTHORIZATION_OBJECT)]
     protected function getList()
     {
         $text = trim((string)$this->request->getQuery('text'));

@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace HeadlessPdfs\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Access\SignedIn;
 use HeadlessPdfs\Lib\Pdf\PdfBookRenderer;
 use HeadlessPdfs\Lib\Pdf\PdfBookValidator;
 
@@ -20,6 +21,7 @@ class PdfController extends ApiController
         return [];
     }
 
+    #[SignedIn]
     protected function addNew($data)
     {
         $pdfBook = PdfBookValidator::validate($data['pdfBook'] ?? null);

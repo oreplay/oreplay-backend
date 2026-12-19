@@ -8,12 +8,16 @@ use App\Controller\ApiController;
 use App\Controller\PingController;
 use App\Lib\Consts\Languages;
 use App\Lib\I18n\LegacyI18n;
+use App\Lib\Rbac\Access\AccessGuard;
+use App\Lib\Rbac\Access\PublicAccess;
+use App\Test\Fixture\AssignmentsFixture;
 use App\Test\Fixture\UsersFixture;
 
 class PingControllerTest extends ApiCommonErrorsTest
 {
     protected array $fixtures = [
         UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
     ];
 
     protected function _getEndpoint(): string
@@ -36,6 +40,17 @@ class PingControllerTest extends ApiCommonErrorsTest
             'the tests run against the development database, and the endpoint says which one is behind it');
         $this->assertEquals('on', $bodyDecoded['data'][8]['dg'],
             'a deploy that still runs with debug on is worth seeing from the outside');
+    }
+
+    public function testGetData_isPublic()
+    {
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->skipNextRequestInSwagger();
+        $this->get($this->_getEndpoint() . PingController::SECRET . '?migrations=false');
+
+        $this->assertJsonResponseOK();
+        $this->assertInstanceOf(PublicAccess::class, AccessGuard::ruleOf(PingController::class, 'getData'));
     }
 
     public function testGetData_withoutSecret()

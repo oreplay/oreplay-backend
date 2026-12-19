@@ -4,9 +4,11 @@ declare(strict_types = 1);
 
 namespace Results\Controller;
 
-use App\Model\Table\UsersTable;
-use Cake\Http\Exception\ForbiddenException;
+use App\Lib\Rbac\Access\AnyOf;
+use App\Lib\Rbac\Access\Granted;
+use Rankings\Lib\Rbac\Access\GrantedOnRankingOfStage;
 use Results\Model\Entity\StageOrder;
+use Results\Model\Table\EventsTable;
 use Results\Model\Table\StagesTable;
 
 /**
@@ -14,11 +16,12 @@ use Results\Model\Table\StagesTable;
  */
 class StageOrdersController extends ApiController
 {
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function getList()
     {
-        $eventId = $this->request->getParam('eventID');
+        $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_isUserAllowedInStage($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         $this->StageOrders->deleteCache($stageId);
         $this->return = $this->StageOrders->getAllInStage($stageId)
@@ -29,21 +32,23 @@ class StageOrdersController extends ApiController
             ->toList();
     }
 
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function addNew($data)
     {
-        $eventId = $this->request->getParam('eventID');
+        $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_isUserAllowedInStage($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         $stageOrder = $this->StageOrders->createInStage($data, $eventId, $stageId);
         $this->return = $this->StageOrders->get($stageOrder->id)->toArrayManagement();
     }
 
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function edit($id, $data)
     {
-        $eventId = $this->request->getParam('eventID');
+        $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_isUserAllowedInStage($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         /** @var StageOrder $stageOrder */
         $stageOrder = $this->StageOrders->find()
@@ -57,11 +62,12 @@ class StageOrdersController extends ApiController
         $this->return = $this->StageOrders->get($saved->id)->toArrayManagement();
     }
 
+    #[AnyOf(new Granted(EventsTable::AUTHORIZATION_OBJECT, 'eventID'), new GrantedOnRankingOfStage())]
     protected function delete($id)
     {
-        $eventId = $this->request->getParam('eventID');
+        $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_isUserAllowedInStage($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         /** @var StageOrder $stageOrder */
         $stageOrder = $this->StageOrders->find()
@@ -77,16 +83,5 @@ class StageOrdersController extends ApiController
             'original_event_id' => $stageOrder->original_event_id === null,
             'original_stage_id' => $stageOrder->original_stage_id === null,
         ];
-    }
-
-    private function _isUserAllowedInStage(string $eventId, string $stageId): void
-    {
-        $stages = StagesTable::load();
-        $userId = $this->OAuthServer->getUserID();
-        $stages->Events->getEventFromUser($eventId, $userId);
-        $stage = $stages->find()->where(['id' => $stageId, 'event_id' => $eventId])->first();
-        if (!$stage) {
-            throw new ForbiddenException('The stage is not from this event');
-        }
     }
 }

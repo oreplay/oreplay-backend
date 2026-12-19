@@ -4,46 +4,46 @@ declare(strict_types = 1);
 
 namespace App\Test\TestCase\Model\Entity;
 
-use App\Lib\Rbac\ScopeContributorInterface;
-use App\Lib\Rbac\ScopeRegistry;
+use App\Lib\Rbac\CoreRole;
+use App\Lib\Rbac\Domain;
 use App\Model\Entity\User;
+use App\Model\Table\AssignmentsTable;
+use App\Test\Fixture\AssignmentsFixture;
+use App\Test\Fixture\UsersFixture;
+use Cake\TestSuite\Fixture\FixtureStrategyInterface;
+use Cake\TestSuite\Fixture\TransactionStrategy;
 use Cake\TestSuite\TestCase;
 
 class UserTest extends TestCase
 {
-    public function setUp(): void
+    protected array $fixtures = [
+        UsersFixture::LOAD,
+        AssignmentsFixture::LOAD,
+    ];
+
+    protected function getFixtureStrategy(): FixtureStrategyInterface
     {
-        parent::setUp();
-        ScopeRegistry::instance()->clear();
+        return new TransactionStrategy();
     }
 
-    public function tearDown(): void
+    public function testScope_superadminByAssignment_isWildcard(): void
     {
-        ScopeRegistry::instance()->clear();
-        parent::tearDown();
-    }
+        AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, CoreRole::SUPERADMIN, Domain::global(), true);
 
-    public function testScope_admin_returnsFullWildcard(): void
-    {
-        $user = new User(['is_admin' => true]);
+        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID, 'is_admin' => false]);
+
         $this->assertSame('*', $user->scope);
     }
 
-    public function testScope_nonAdmin_returnsAssembledRegistryGrants(): void
+    public function testScope_isAdminWithoutSuperadminAssignment_isEmpty(): void
     {
-        ScopeRegistry::instance()->add(new class implements ScopeContributorInterface {
-            public function contribute(User $user): array
-            {
-                return ['results:*'];
-            }
-        });
-        $user = new User(['is_admin' => false]);
-        $this->assertSame('results:*', $user->scope);
+        $user = new User(['id' => UsersFixture::USER_NON_ADMIN_ID, 'is_admin' => true]);
+
+        $this->assertSame('', $user->scope, 'scope comes from assignments, not from is_admin');
     }
 
-    public function testScope_nonAdmin_withNoContributors_returnsEmptyString(): void
+    public function testScope_withoutId_isEmpty(): void
     {
-        $user = new User(['is_admin' => false]);
-        $this->assertSame('', $user->scope);
+        $this->assertSame('', (new User())->scope);
     }
 }
