@@ -12,7 +12,6 @@ use Cake\Controller\Controller;
 use Cake\Event\Event;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\BadRequestException;
-use Cake\Http\Exception\ForbiddenException;
 
 class OAuthServerComponent extends Component
 {
@@ -38,7 +37,6 @@ class OAuthServerComponent extends Component
         $this->server->setupOauth($controller);
         if (!$this->_skipAuth) {
             $this->server->verifyAuthorizationAndGetToken();
-            $this->_verifyAdminAction($controller);
             $this->_parseRequestParamIDs($controller);
         }
         if ($controller && $controller->getRequest()->is(['POST', 'PUT', 'PATCH'])) {
@@ -55,25 +53,6 @@ class OAuthServerComponent extends Component
             $this->server->authorizeUserData($controller);
         }
     }
-
-    private function _verifyAdminAction(ApiController $controller)
-    {
-        $path = explode('/', $controller->getRequest()->getPath());
-        if ($path[3] === 'admin' && !$this->server->isAdminUser()) {
-            throw new ForbiddenException('Only admins allowed for this action');
-        }
-    }
-
-    public function isUserAllowed($userID)
-    {
-        return $this->server->isUserAllowed($userID);
-    }
-
-    public function getUserGroup()
-    {
-        return $this->server->getUserGroup();
-    }
-
 
     public function getUserID()
     {

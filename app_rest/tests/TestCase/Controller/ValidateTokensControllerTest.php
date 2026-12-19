@@ -6,6 +6,7 @@ namespace App\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
 use App\Lib\Emails\EmailBase;
+use App\Lib\Rbac\Authorizer;
 use App\Model\Table\UsersTable;
 
 class ValidateTokensControllerTest extends ApiCommonErrorsTest
@@ -35,7 +36,7 @@ class ValidateTokensControllerTest extends ApiCommonErrorsTest
         $this->assertArrayNotHasKey('password', $return);
         $userDb = UsersTable::load()->get($return['id']);
         $this->assertEquals(EmailBase::SKIP_SEND_EMAIL_ADDRESS, $userDb['email']);
-        $this->assertFalse($userDb->is_admin);
+        $this->assertSame([], (new Authorizer())->permissionsOutsideResources($return['id']));
         $this->assertFalse($userDb->is_super);
         $this->assertStringStartsWith('$2y$10$QPW5', $userDb->password);
     }

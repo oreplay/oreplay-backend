@@ -33,7 +33,6 @@ use Results\Test\Fixture\StagesFixture;
 use Results\Test\Fixture\StageTypesFixture;
 use Results\Test\Fixture\TokensFixture;
 use Results\Test\Fixture\UploadLogsFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 
 class EventsControllerTest extends ApiCommonErrorsTest
 {
@@ -47,7 +46,6 @@ class EventsControllerTest extends ApiCommonErrorsTest
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
-        UsersEventsFixture::LOAD,
         TokensFixture::LOAD,
         StageTypesFixture::LOAD,
         UploadLogsFixture::LOAD,
@@ -824,7 +822,7 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertResponseCode(403);
     }
 
-    public function testEdit_allowedByAnAssignmentWithoutUsersEventsRow()
+    public function testEdit_allowedToItsEventManager()
     {
         $this->skipNextRequestInSwagger();
         AssignmentsTable::load()->assign(

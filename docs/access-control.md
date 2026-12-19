@@ -261,8 +261,7 @@ and `EventsTable::findPaginatedEvents()` uses `reach` for the hidden events and 
 `GET /me` returns `permissions`, a list of `object:action` strings from
 `Authorizer::permissionsOutsideResources()`: the grants of the roles the user holds on `*` and on collections,
 e.g. `*:f` for a superadmin or `rankings:f` for a `ranking_manager` on `ranking`. Roles held on single events
-or rankings are not listed: there is one per event or ranking, so they belong with each resource. The older
-`scope` field stays for clients that still read it: `*` for a superadmin, empty for everyone else.
+or rankings are not listed: there is one per event or ranking, so they belong with each resource.
 
 ## Linking a ranking to an event
 

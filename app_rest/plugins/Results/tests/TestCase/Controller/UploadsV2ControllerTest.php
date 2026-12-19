@@ -61,7 +61,6 @@ use Results\Test\Fixture\StageTypesFixture;
 use Results\Test\Fixture\TeamResultsFixture;
 use Results\Test\Fixture\TeamsFixture;
 use Results\Test\Fixture\TokensFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 use Results\Test\TestCase\Controller\UploadExamples\IntermediateExamples;
 use Results\Test\TestCase\Controller\UploadExamples\MixedExamples;
 use Results\Test\TestCase\Controller\UploadExamples\RelayExamples;
@@ -96,7 +95,6 @@ class UploadsV2ControllerTest extends ApiCommonErrorsTest
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
-        UsersEventsFixture::LOAD,
         RawUploadsFixture::LOAD,
         RankingsFixture::LOAD,
     ];

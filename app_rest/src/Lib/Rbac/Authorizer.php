@@ -44,11 +44,6 @@ class Authorizer
         }
     }
 
-    public function isSuperadmin(string $userId): bool
-    {
-        return $this->can($userId, Domain::global(), self::ANY_OBJECT, Action::FULL);
-    }
-
     /**
      * @return string[]
      */

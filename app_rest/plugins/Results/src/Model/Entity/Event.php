@@ -6,11 +6,9 @@ namespace Results\Model\Entity;
 
 use App\Controller\ApiController;
 use App\Lib\FullBaseUrl;
-use App\Model\Entity\User;
 use RestApi\Model\Entity\LinkUri;
 
 /**
- * @property User[] $users
  * @property mixed $description
  * @property string $federation_id
  * @property Federation $federation
@@ -47,7 +45,6 @@ class Event extends AppEntity
     ];
 
     protected array $_hidden = [
-        'users',
         'deleted',
     ];
 

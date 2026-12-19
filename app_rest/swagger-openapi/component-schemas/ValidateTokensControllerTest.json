@@ -37,12 +37,6 @@
                     "type": "string",
                     "example": "2026-07-11T12:07:30.000+00:00"
                 }
-            ],
-            "scope": [
-                {
-                    "type": "string",
-                    "example": "results:*"
-                }
             ]
         },
         "description": "Entity User"

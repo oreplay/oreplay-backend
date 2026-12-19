@@ -36,7 +36,6 @@ use Results\Test\Fixture\StageTypesFixture;
 use Results\Test\Fixture\TeamResultsFixture;
 use Results\Test\Fixture\TeamsFixture;
 use Results\Test\Fixture\TokensFixture;
-use Results\Test\Fixture\UsersEventsFixture;
 use Results\Test\TestCase\Controller\UploadExamples\IntermediateExamples;
 
 class ControlPunchesFlowsTest extends ApiCommonErrorsTest
@@ -66,7 +65,6 @@ class ControlPunchesFlowsTest extends ApiCommonErrorsTest
         OauthAccessTokensFixture::LOAD,
         UsersFixture::LOAD,
         AssignmentsFixture::LOAD,
-        UsersEventsFixture::LOAD,
         RawUploadsFixture::LOAD,
     ];
 

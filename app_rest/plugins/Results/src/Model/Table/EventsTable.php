@@ -8,7 +8,6 @@ use App\Lib\Consts\CacheGrp;
 use App\Lib\Rbac\Action;
 use App\Lib\Rbac\Authorizer;
 use App\Model\Table\AppTable;
-use App\Model\Table\UsersTable;
 use Cake\Cache\Cache;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\ForbiddenException;
@@ -24,7 +23,6 @@ use Results\Model\Entity\Event;
 /**
  * @property FederationsTable $Federations
  * @property OrganizersTable $Organizers
- * @property UsersTable $Users
  * @property StagesTable $Stages
  */
 class EventsTable extends AppTable
@@ -39,9 +37,6 @@ class EventsTable extends AppTable
         OrganizersTable::addHasMany($this);
         StagesTable::addBelongsTo($this)
             ->setSort([StagesTable::field('created') => 'ASC']);
-        $this->belongsToMany(UsersTable::name(), [
-            'joinTable' => 'users_events',
-        ]);
     }
 
     public static function load(): self
