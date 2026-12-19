@@ -306,8 +306,11 @@ creator already manages it.
 - A new object: add `AUTHORIZATION_OBJECT` and `AUTHORIZATION_DOMAIN` to its table, register it with
   `RbacRegistry::addObject()` in the plugin's `bootstrap()`, and grant it to a role in the plugin's
   `policy.csv`.
-- Creating a resource: give the creator a role on it with `AssignmentsTable::assign()` in the same
-  transaction as the save, as `EventsController::addNew` and `RankingSettingsController::addNew` do.
+- Creating a resource: build it with `AppTable::patchFromNewWithUuid()`, and give the creator a role on it with
+  `AssignmentsTable::assign()` in the same transaction as the save, as `EventsController::addNew` and
+  `RankingSettingsController::addNew` do. A client may choose the UUID of a new resource, but an id that is
+  already taken, even by a deleted row, answers 409: a create checks only who may create, so it must never
+  land on a resource that already exists.
 - `ChecksAccessItself` only when the rule needs data the handler loads; check it in the handler with
   `$this->authorizer()` and test the refusal.
 - Run `AccessDeclarationsTest`.

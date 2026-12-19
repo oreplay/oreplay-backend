@@ -698,6 +698,45 @@ class EventsControllerTest extends ApiCommonErrorsTest
         $this->assertTrue($isEventManager, 'whoever creates an event manages it');
     }
 
+    public function testAddNew_refusesTheIdOfAnExistingEvent()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->post($this->_getEndpoint(), [
+            'id' => Event::FIRST_EVENT,
+            'description' => 'Taken',
+            'initial_date' => '2024-03-26',
+            'final_date' => '2024-03-26',
+            'federation_id' => Federation::FEDO,
+        ]);
+
+        $this->assertResponseCode(409);
+        $this->assertSame('Test Foot-o', EventsTable::load()->get(Event::FIRST_EVENT)->description);
+        $mayManageIt = (new Authorizer())->can(
+            UsersFixture::USER_NON_ADMIN_ID,
+            EventDomain::of(Event::FIRST_EVENT),
+            EventsTable::AUTHORIZATION_OBJECT,
+            Action::FULL
+        );
+        $this->assertFalse($mayManageIt);
+    }
+
+    public function testAddNew_refusesTheIdOfADeletedEvent()
+    {
+        EventsTable::load()->softDelete(Event::FIRST_EVENT);
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+        $this->post($this->_getEndpoint(), [
+            'id' => Event::FIRST_EVENT,
+            'description' => 'Taken',
+            'initial_date' => '2024-03-26',
+            'final_date' => '2024-03-26',
+            'federation_id' => Federation::FEDO,
+        ]);
+
+        $this->assertResponseCode(409);
+    }
+
     public function testAddNew_shouldNotAddFinalDateBefaoreInitialDate()
     {
         $data = [

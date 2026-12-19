@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Rankings\Test\TestCase\Controller;
 
 use App\Controller\ApiController;
+use App\Lib\Rbac\Action;
+use App\Lib\Rbac\Authorizer;
 use App\Lib\Rbac\CoreRole;
 use App\Lib\Rbac\Domain;
 use App\Model\Table\AssignmentsTable;
@@ -30,6 +32,8 @@ use Results\Test\Fixture\StageTypesFixture;
 
 class RankingSettingsControllerTest extends ApiCommonErrorsTest
 {
+    use RankingManagersTrait;
+
     private const string OTHER_RANKING = '0b3a1c55-2f61-4d0e-9a51-7c1f3d9e8a10';
 
     protected array $fixtures = [
@@ -548,5 +552,23 @@ class RankingSettingsControllerTest extends ApiCommonErrorsTest
     {
         AssignmentsTable::load()->assign(UsersFixture::USER_NON_ADMIN_ID, $role, $domain, false);
         $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_NON_ADMIN_PROVIDER);
+    }
+
+    public function testAddNew_refusesTheIdOfAnExistingRanking()
+    {
+        $anotherRanking = $this->_insertAnotherRanking();
+        $this->_assignToNonAdmin(RankingsRole::RANKING_MANAGER, RankingDomain::collection());
+        $this->skipNextRequestInSwagger();
+        $this->post($this->_getEndpoint(), ['id' => $anotherRanking, 'title' => 'Taken'] + $this->_validCreateData());
+
+        $this->assertResponseCode(409);
+        $this->assertSame('Another ranking', RankingsTable::load()->get($anotherRanking)->title);
+        $mayManageIt = (new Authorizer())->can(
+            UsersFixture::USER_NON_ADMIN_ID,
+            RankingDomain::of($anotherRanking),
+            RankingsTable::AUTHORIZATION_OBJECT,
+            Action::FULL
+        );
+        $this->assertFalse($mayManageIt);
     }
 }

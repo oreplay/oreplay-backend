@@ -448,6 +448,17 @@ class StagesControllerTest extends ApiCommonErrorsTest
         $this->assertEquals(1, $this->_stagesInEvent(EventsFixture::FIRST_RAID));
     }
 
+    public function testAddNew_refusesTheIdOfAStageOfAnotherEvent()
+    {
+        $this->skipNextRequestInSwagger();
+        $this->loadAuthToken(OauthAccessTokensFixture::ACCESS_ADMIN_PROVIDER);
+        $this->post($this->_raidStagesUrl(), ['id' => StagesFixture::STAGE_FEDO_2, 'description' => 'Taken']);
+
+        $this->assertResponseCode(409);
+        $this->assertSame(Event::FIRST_EVENT, StagesTable::load()->get(StagesFixture::STAGE_FEDO_2)->event_id);
+        $this->assertEquals(1, $this->_stagesInEvent(EventsFixture::FIRST_RAID));
+    }
+
     public function testAddNew_adminCanAddInAnEventTheyDoNotOwn()
     {
         $this->skipNextRequestInSwagger();
