@@ -6,7 +6,6 @@ namespace Results\Controller;
 
 use App\Lib\Rbac\Access\AnyOf;
 use App\Lib\Rbac\Access\Granted;
-use Cake\Http\Exception\ForbiddenException;
 use Rankings\Lib\Rbac\Access\GrantedOnRankingOfStage;
 use Results\Model\Entity\StageOrder;
 use Results\Model\Table\EventsTable;
@@ -22,7 +21,7 @@ class StageOrdersController extends ApiController
     {
         $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_assertStageOfEvent($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         $this->StageOrders->deleteCache($stageId);
         $this->return = $this->StageOrders->getAllInStage($stageId)
@@ -38,7 +37,7 @@ class StageOrdersController extends ApiController
     {
         $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_assertStageOfEvent($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         $stageOrder = $this->StageOrders->createInStage($data, $eventId, $stageId);
         $this->return = $this->StageOrders->get($stageOrder->id)->toArrayManagement();
@@ -49,7 +48,7 @@ class StageOrdersController extends ApiController
     {
         $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_assertStageOfEvent($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         /** @var StageOrder $stageOrder */
         $stageOrder = $this->StageOrders->find()
@@ -68,7 +67,7 @@ class StageOrdersController extends ApiController
     {
         $eventId = $this->_getRouteEvent()->id;
         $stageId = $this->request->getParam('stageID');
-        $this->_assertStageOfEvent($eventId, $stageId);
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
 
         /** @var StageOrder $stageOrder */
         $stageOrder = $this->StageOrders->find()
@@ -84,13 +83,5 @@ class StageOrdersController extends ApiController
             'original_event_id' => $stageOrder->original_event_id === null,
             'original_stage_id' => $stageOrder->original_stage_id === null,
         ];
-    }
-
-    private function _assertStageOfEvent(string $eventId, string $stageId): void
-    {
-        $stage = StagesTable::load()->find()->where(['id' => $stageId, 'event_id' => $eventId])->first();
-        if (!$stage) {
-            throw new ForbiddenException('The stage is not from this event');
-        }
     }
 }

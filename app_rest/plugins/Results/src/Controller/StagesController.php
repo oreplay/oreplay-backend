@@ -8,7 +8,6 @@ use App\Lib\Consts\CacheGrp;
 use App\Lib\Rbac\Access\Granted;
 use App\Lib\Rbac\Access\PublicAccess;
 use Cake\Cache\Cache;
-use Cake\Http\Exception\ForbiddenException;
 use Cake\I18n\FrozenTime;
 use Results\Model\Entity\Stage;
 use Results\Model\Entity\StageType;
@@ -73,7 +72,7 @@ class StagesController extends ApiController
     protected function delete($id)
     {
         $eventId = $this->_getRouteEvent()->id;
-        $this->_assertStageOfEvent($eventId, $id);
+        $this->Stages->assertStageOfEvent($id, $eventId);
         UploadLogsTable::load()->assertResultsAreNotFinal($eventId, $id);
 
         $clean = $this->getRequest()->getQuery('clean');
@@ -114,7 +113,7 @@ class StagesController extends ApiController
     protected function edit($id, $data)
     {
         $eventId = $this->_getRouteEvent()->id;
-        $this->_assertStageOfEvent($eventId, $id);
+        $this->Stages->assertStageOfEvent($id, $eventId);
 
         $stage =$this->Stages->get($id);
         $stage = $this->Stages->patchEntity($stage, $data);
@@ -137,13 +136,5 @@ class StagesController extends ApiController
     private function _isStateEnd(array $data): bool
     {
         return filter_var($data['state_end'], FILTER_VALIDATE_BOOLEAN);
-    }
-
-    private function _assertStageOfEvent(string $eventId, string $stageId): void
-    {
-        $stage = $this->Stages->find()->where(['id' => $stageId, 'event_id' => $eventId])->first();
-        if (!$stage) {
-            throw new ForbiddenException('The stage is not from this event');
-        }
     }
 }

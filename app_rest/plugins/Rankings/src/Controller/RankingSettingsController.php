@@ -10,7 +10,6 @@ use App\Lib\Rbac\Access\GrantedOnCollection;
 use App\Lib\Rbac\Action;
 use App\Lib\Validator\ValidationException;
 use App\Model\Table\AssignmentsTable;
-use Cake\Http\Exception\ForbiddenException;
 use Rankings\Lib\Rbac\RankingDomain;
 use Rankings\Lib\Rbac\RankingsRole;
 use Rankings\Model\Entity\Ranking;
@@ -123,8 +122,6 @@ class RankingSettingsController extends ApiController
     private function _assertMayWriteIntoStage(string $userId, string $eventId, string $stageId): void
     {
         EventsTable::load()->getAuthorizedEvent($eventId, $userId, Action::FULL, $this->authorizer());
-        if (!StagesTable::load()->exists(['id' => $stageId, 'event_id' => $eventId])) {
-            throw new ForbiddenException('The stage is not from this event');
-        }
+        StagesTable::load()->assertStageOfEvent($stageId, $eventId);
     }
 }
