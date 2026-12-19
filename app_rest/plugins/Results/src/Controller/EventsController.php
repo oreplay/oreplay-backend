@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Results\Controller;
 
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\AccessRequest;
 use App\Lib\Rbac\Access\ChecksAccessItself;
 use App\Lib\Rbac\Access\Granted;
 use App\Lib\Rbac\Access\SignedIn;
@@ -37,7 +38,7 @@ class EventsController extends ApiController
         $filters = $paginator->processQueryFilters();
 
         $userId = null;
-        if ($this->_getBearer()) {
+        if (AccessRequest::bearerTokenOf($this->getRequest())) {
             $userId = (string)$this->getManualOauth()->verifyAuthorizationAndGetToken()->getUserId();
         }
 
@@ -51,7 +52,7 @@ class EventsController extends ApiController
     protected function getData($id)
     {
         $rootEntity = 'data';
-        $token = $this->_getBearer();
+        $token = AccessRequest::bearerTokenOf($this->getRequest());
         $isDesktopClientAuthenticated = TokensTable::load()->isValidEventToken($id, $token);
         if ($token) {
             if ($isDesktopClientAuthenticated) {
@@ -79,15 +80,6 @@ class EventsController extends ApiController
     private function _isRequestedByTheDesktopClient(): bool
     {
         return str_starts_with($this->getRequest()->getHeaderLine('User-Agent'), self::DESKTOP_CLIENT_USER_AGENT);
-    }
-
-    private function _getBearer(): ?string
-    {
-        $auth = $this->getRequest()->getHeader('Authorization')[0] ?? null;
-        if (!$auth) {
-            return null;
-        }
-        return substr($auth, strlen('Bearer '));
     }
 
     #[SignedIn]

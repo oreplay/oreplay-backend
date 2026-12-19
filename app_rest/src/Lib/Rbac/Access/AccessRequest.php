@@ -40,8 +40,13 @@ final class AccessRequest
 
     public function bearerToken(): ?string
     {
-        $authorization = $this->request->getHeaderLine('Authorization');
-        if (!str_starts_with($authorization, self::BEARER_PREFIX)) {
+        return self::bearerTokenOf($this->request);
+    }
+
+    public static function bearerTokenOf(ServerRequest $request): ?string
+    {
+        $authorization = $request->getHeaderLine('Authorization');
+        if (strncasecmp($authorization, self::BEARER_PREFIX, strlen(self::BEARER_PREFIX)) !== 0) {
             return null;
         }
         return substr($authorization, strlen(self::BEARER_PREFIX));

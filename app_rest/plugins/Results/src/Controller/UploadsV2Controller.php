@@ -8,6 +8,7 @@ use App\Lib\Consts\CacheGrp;
 use App\Lib\Exception\FinalResultsException;
 use App\Lib\Exception\RankingStageException;
 use App\Lib\FullBaseUrl;
+use App\Lib\Rbac\Access\AccessRequest;
 use App\Lib\Rbac\Access\ChecksAccessItself;
 use App\Lib\Rbac\Action;
 use Cake\Cache\Cache;
@@ -119,7 +120,7 @@ class UploadsV2Controller extends ApiController
 
     private function _assertUploaderAuthenticated(string $eventId): void
     {
-        if (TokensTable::load()->isValidEventToken($eventId, $this->_getBearer())) {
+        if (TokensTable::load()->isValidEventToken($eventId, AccessRequest::bearerTokenOf($this->getRequest()))) {
             return;
         }
         EventsTable::load()->getAuthorizedEvent(
@@ -341,15 +342,6 @@ class UploadsV2Controller extends ApiController
             return $code;
         }
         return 500;
-    }
-
-    private function _getBearer(): ?string
-    {
-        $auth = $this->getRequest()->getHeader('Authorization')[0] ?? null;
-        if (!$auth) {
-            return null;
-        }
-        return substr($auth, strlen('Bearer '));
     }
 
     private function _isReprocessAllRequested(): bool
